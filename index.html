@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="dark">
+<title>Мечта</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/m5.css">
+<link rel="stylesheet" href="css/film.css">
+</head>
+<body class="ph-day">
+<div id="sky" aria-hidden="true"><div class="stars"></div><div class="ph"></div><i class="orb"></i></div>
+<main id="view"></main>
+<nav id="tabs">
+  <button data-a="tab" data-v="today" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span>Сегодня</span></button>
+  <button data-a="tab" data-v="dream"><svg viewBox="0 0 24 24"><path d="M2.8 19.5l6.4-10.2 4 6.1 2.6-3.6 5.4 7.7z"/><circle cx="17" cy="6" r="2"/></svg><span>Мечта</span></button>
+  <button data-a="tab" data-v="path"><svg viewBox="0 0 24 24"><path d="M5 20.5c0-4 14-3.5 14-8S8.5 9.5 8.5 6.2 12 3.5 14.5 3.5"/><circle cx="5" cy="20.5" r=".6"/><circle cx="14.5" cy="3.5" r=".6"/></svg><span>Путь</span></button>
+</nav>
+<section id="over" hidden></section>
+<div id="sheet" hidden><div class="sh-bg" data-a="closeSheet"></div><div class="sh-box" id="sbox"></div></div>
+<div id="toast"></div>
+<input type="file" id="pick" accept="image/*" hidden>
+<script src="js/audio.js"></script>
+<script src="js/film.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/m4.js"></script>
+<script src="js/ota.js"></script>
+</body>
+</html>
