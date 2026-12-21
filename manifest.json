@@ -1,0 +1,87 @@
+{
+ "version": 2,
+ "built": "2026-12-21T06:43:55+00:00",
+ "minNative": 0,
+ "files": [
+  {
+   "path": "index.html",
+   "sha256": "5a17d5a58aead57f2edc3a4ea8bd111e9ff180372366c7e1eaeebd1b452db982",
+   "size": 1729
+  },
+  {
+   "path": "version.json",
+   "sha256": "667bf2cbcfd57752c5f34a8f0725cd3c08ce8c093fc25eda30a869475c4c50d3",
+   "size": 15
+  },
+  {
+   "path": "css/film.css",
+   "sha256": "5e2732b1de5a749dabdb4c9f70c755de8a7c8cb8399e5b25760fb9fbe705c2a4",
+   "size": 13896
+  },
+  {
+   "path": "css/fonts.css",
+   "sha256": "52ed357b66a5cf2ea5de9336906392128b967905a14e1d196f9dbee595a8208f",
+   "size": 1568
+  },
+  {
+   "path": "css/m5.css",
+   "sha256": "626b2caa241549a2b0ea850c5645ea28e6cfb74bde26476bd8c963ac659be403",
+   "size": 36474
+  },
+  {
+   "path": "fonts/Onest-cyrillic-ext.woff2",
+   "sha256": "2afd08c30068920fd9bc7c60c48f54cfe6a1d2db87198bd02bfaeff5a7a11c77",
+   "size": 8024
+  },
+  {
+   "path": "fonts/Onest-cyrillic.woff2",
+   "sha256": "ac56092c380d7a7bf682b8add13438bf2ec847bd921063b19bb9d7d8ca8db366",
+   "size": 12256
+  },
+  {
+   "path": "fonts/Onest-latin.woff2",
+   "sha256": "aedfe774e46683dd0fd3209f288ab701b10e7f203faa95408833658677934e07",
+   "size": 26972
+  },
+  {
+   "path": "fonts/Unbounded-cyrillic-ext.woff2",
+   "sha256": "4e2b63c2d212995a491668534eea84a5ca4a2996209a5bf51875de8afdd2932d",
+   "size": 1552
+  },
+  {
+   "path": "fonts/Unbounded-cyrillic.woff2",
+   "sha256": "f6892ffbe9c34a503cdb1ad091fd854c835a43864924d4584ee0614d955b773b",
+   "size": 26448
+  },
+  {
+   "path": "fonts/Unbounded-latin.woff2",
+   "sha256": "fe538c12875fd02fe6ed3a07772095bbd6bfa06930274d5d114f3244500b1070",
+   "size": 42116
+  },
+  {
+   "path": "js/audio.js",
+   "sha256": "9f0292b3d37b55de5cbdf3faf41ae5dc5aafc7b62862fe4a4450defc7d2a945d",
+   "size": 47986
+  },
+  {
+   "path": "js/coach.js",
+   "sha256": "26605f536bae49dce385daf742a9b3aa3fc8891910f2196c0d81a1f23e04df9c",
+   "size": 84482
+  },
+  {
+   "path": "js/film.js",
+   "sha256": "31b2c294e10a7451c4af57c2de5c300f8506ca188f6e162755e72337cfdf970f",
+   "size": 47588
+  },
+  {
+   "path": "js/m4.js",
+   "sha256": "d165df0e636458f84391d60d83bc9bd7e872730ed88f6aef7b19677afb50104c",
+   "size": 69709
+  },
+  {
+   "path": "js/ota.js",
+   "sha256": "62b9b853a80b9d3a1810f47ee2326b865aba8bcb43eafe88dc1142f59a40bf53",
+   "size": 8834
+  }
+ ]
+}
