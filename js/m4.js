@@ -1,0 +1,912 @@
+/* Мечта 4: фильм мечты → письмо из будущего → одно обещание → вечером «сдержал» + доказательство. */
+(function(){
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const A = (window.M && window.M.audio) || {sfx(){}, unlock(){}, setMusic(){}, setSound(){}};
+
+/* ---------- даты ---------- */
+const pad = n => String(n).padStart(2,'0');
+const dkey = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse = k => { const [y,m,d] = String(k).split('-').map(Number); return new Date(y,(m||1)-1,d||1,12); };
+const today = () => dkey(new Date());
+const addDays = (k,n) => { const d = parse(k); d.setDate(d.getDate()+n); return dkey(d); };
+const between = (a,b) => Math.round((parse(b)-parse(a))/864e5);
+const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const WD = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+const WDS = ['вс','пн','вт','ср','чт','пт','сб'];
+const human = k => { const d = parse(k); return d.getDate()+' '+MONTHS[d.getMonth()]; };
+const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; };
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+let seq = 0;
+const uid = p => (p||'x') + Date.now().toString(36) + (seq++).toString(36);
+
+/* ---------- мост ---------- */
+const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app);
+const cbs = {}; let cbn = 0;
+window.__res = (id, p) => { const f = cbs[id]; delete cbs[id]; if (f) f(p || {}); };
+function post(m){ try { if (NATIVE) window.webkit.messageHandlers.app.postMessage(m); } catch(e){} }
+function call(type, m){
+  return new Promise(res => {
+    const id = ++cbn; cbs[id] = res;
+    m = Object.assign({type, cb:id}, m||{});
+    if (NATIVE) post(m); else mock(m);
+  });
+}
+/* браузерная проба без айфона */
+const memFiles = {};
+let mockRec = null;
+function mock(m){
+  const r = p => setTimeout(() => window.__res(m.cb, p), 60);
+  switch (m.type){
+    case 'putFile': memFiles[m.name] = m.b64; try{ localStorage.setItem('f_'+m.name, m.b64); }catch(e){} r({ok:true}); break;
+    case 'getFile': { const v = memFiles[m.name] || localStorage.getItem('f_'+m.name); r(v ? {ok:true, url:v} : {ok:false}); break; }
+    case 'recStart': mockRec = Date.now(); r({ok:true}); break;
+    case 'recStop': r({ok:true, name:m.name||'v.m4a', dur:(Date.now()-(mockRec||Date.now()))/1000, text: window.__MOCKTEXT || 'Сегодня наконец позвонить получилось, неделю это откладывалось.'}); break;
+    case 'play': setTimeout(() => window.__res(m.cb, {ok:true, ended:true}), 2200); break;
+    case 'setKey': localStorage.setItem('mk', m.key||''); window.__HASKEY = !!m.key; r({ok:true, has:!!m.key}); break;
+    case 'ai': if (window.__MOCKAI) setTimeout(() => window.__res(m.cb, {ok:true, text: window.__MOCKAI(m)}), 900); else r({ok:false, err:'nokey'}); break;
+    default: r({ok:true});
+  }
+}
+const haptic = s => post({type:'haptic', style:s||'light'});
+
+/* ---------- данные ---------- */
+let S0 = (window.__SAVED && typeof window.__SAVED === 'object') ? window.__SAVED : (()=>{ try { return JSON.parse(localStorage.getItem('dream_v1')); } catch(e){ return null; } })();
+const S = (S0 && typeof S0 === 'object' && !Array.isArray(S0)) ? S0 : {};
+function fresh(){
+  const t = today();
+  return {start:t, onb:false, name:'', gender:'', dream:'', film:[], boss:null, bossLog:[], stake:'',
+    rewards:['Кофе в любимом месте','Вечер кино','Вещь из списка желаний','Час на что угодно без вины'],
+    month:{start:t, promise:''}, months:[], days:{}, kept:0, lastBonus:null,
+    settings:{morning:'08:00', evening:'21:30', notify:true}};
+}
+const firstV4 = !(S.m4 && typeof S.m4 === 'object' && S.m4.settings && typeof S.m4.settings === 'object');
+const oldM4 = (S.m4 && typeof S.m4 === 'object' && !Array.isArray(S.m4)) ? S.m4 : {};
+const hadGender = 'gender' in oldM4;
+S.m4 = Object.assign(fresh(), (S.m4 && typeof S.m4 === 'object' && !Array.isArray(S.m4)) ? S.m4 : {});
+const D = S.m4;
+['film','bossLog','months','rewards'].forEach(k => { if (!Array.isArray(D[k])) D[k] = []; });
+if (window.Film) Film.migrate(D);
+if (!D.days || typeof D.days !== 'object' || Array.isArray(D.days)) D.days = {};
+if (D.boss && typeof D.boss !== 'object') D.boss = null;
+if (D.boss && !Array.isArray(D.boss.hits)) D.boss.hits = [];
+if (D.boss && !D.boss.since) D.boss.since = today();
+D.kept = +D.kept || 0;
+/* имя и род: в данных до Мечты 5 их нет — это данные первого владельца, оставляем ему прежнее имя и мужской род */
+let migratedName = false;
+if (D.onb && !(typeof D.name === 'string' && D.name.trim())){
+  D.name = 'Макс'; migratedName = true;
+  if (!hadGender) D.gender = 'm';
+  /* темы, которые раньше были зашиты в промпты: теперь это личная настройка в данных */
+  if (!Array.isArray(D.avoid)) D.avoid = ['математ', 'учени', 'репетит', 'SAT', 'ДТМ', 'DTM', 'экзамен'];
+}
+if (!Array.isArray(D.avoid)) D.avoid = [];
+if (typeof D.name !== 'string') D.name = '';
+if (D.gender !== 'm' && D.gender !== 'f') D.gender = '';
+D.settings = Object.assign(fresh().settings, (D.settings && typeof D.settings === 'object') ? D.settings : {});
+/* перенос времени из Мечты 3, если в v4 его ещё не настраивали */
+if (firstV4 && S.settings && typeof S.settings === 'object'){
+  const hm = v => typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v) ? v.padStart(5,'0') : null;
+  if (hm(S.settings.morning)) D.settings.morning = hm(S.settings.morning);
+  if (hm(S.settings.evening)) D.settings.evening = hm(S.settings.evening);
+}
+if (!D.month || typeof D.month !== 'object') D.month = {start:today(), promise:''};
+if (!D.month.start) D.month.start = today();
+if (!D.dream && Array.isArray(S.goals) && S.goals.length){
+  const t = S.goals.filter(g => !g.archived).map(g => g.title).filter(Boolean).slice(0,4);
+  if (t.length) D.dreamHint = 'Мои цели из прошлой версии: ' + t.join(', ') + '.';
+}
+let saveT = 0;
+function save(){
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    const s = JSON.stringify(S);
+    if (NATIVE) post({type:'save', data:s}); else try { localStorage.setItem('dream_v1', s); } catch(e){}
+  }, 120);
+  planNotifications();
+}
+/* род для обращений: g('сделал', 'сделала', 'нейтрально без рода') */
+const g = (m, f, n) => D.gender === 'f' ? f : D.gender === 'm' ? m : n;
+const nameOf = () => String(D.name || '').trim();
+const keptWord = () => g('Сдержал', 'Сдержала', 'Готово');
+const keptAsk = () => g('сдержал?', 'сдержала?', 'получилось?');
+const day = k => { k = k || today(); return D.days[k] || (D.days[k] = {}); };
+const dayIf = k => D.days[k || today()] || null;
+
+/* ---------- медиа ---------- */
+const urlCache = {};
+async function fileUrl(name, mime){
+  if (!name) return '';
+  if (urlCache[name]) return urlCache[name];
+  const r = await call('getFile', {name, mime: mime || 'image/jpeg'});
+  if (r.ok) urlCache[name] = r.url;
+  return r.ok ? r.url : '';
+}
+function hydrate(root){
+  (root || document).querySelectorAll('[data-img]').forEach(async el => {
+    const u = await fileUrl(el.dataset.img);
+    if (u) el.style.backgroundImage = 'url("'+u+'")';
+  });
+}
+function pickPhoto(){
+  return new Promise(res => {
+    const inp = $('#pick'); inp.value = '';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return res(null);
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = async () => {
+          const max = 1280, k = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const url = c.toDataURL('image/jpeg', .82);
+          const name = uid('p') + '.jpg';
+          const r = await call('putFile', {name, b64: url});
+          if (!r.ok) { toast('Не получилось сохранить фото'); return res(null); }
+          urlCache[name] = url; res(name);
+        };
+        img.onerror = () => res(null);
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(f);
+    };
+    inp.click();
+  });
+}
+let playing = null;
+function playVoice(name){
+  return new Promise(res => {
+    if (!name) return res();
+    if (playing) post({type:'stopPlay'});
+    playing = name;
+    call('play', {name}).then(() => { if (playing === name) playing = null; res(); });
+  });
+}
+let playAllTok = 0, playAllOn = false;
+function stopVoice(){ playAllTok++; if (playing) { playing = null; post({type:'stopPlay'}); } }
+
+/* ---------- ИИ ---------- */
+const hasAI = () => !!window.__HASKEY;
+const cctx = () => Coach.context(D, {now: new Date()});
+async function ask(system, user, maxTokens, effort){
+  if (!hasAI()) return null;
+  const r = await call('ai', {system, user, maxTokens: maxTokens || 1500, effort: effort || 'low'});
+  if (!r.ok) { if (r.err && r.err !== 'nokey') toast('ИИ не ответил: ' + String(r.err).slice(0,60)); return null; }
+  return r.text;
+}
+/* ---------- мелочи для текста ---------- */
+function sentences(t){ return String(t||'').split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 3); }
+const dayNo = () => between('2024-01-01', today());
+const trimEnd = s => String(s||'').trim().replace(/[.!?…]+$/,'');
+const shortQ = (s, n) => { s = trimEnd(s); n = n || 60; if (s.length <= n) return s; const c = s.slice(0, n); return c.slice(0, Math.max(c.lastIndexOf(' '), n - 15)) + '…'; };
+
+/* ---------- уведомления ---------- */
+function at(k, hm){ const [h,m] = String(hm).split(':').map(Number); const d = parse(k); d.setHours(h||0, m||0, 0, 0); return d.getTime(); }
+let notifT = 0;
+function planNotifications(){
+  clearTimeout(notifT);
+  notifT = setTimeout(() => {
+    if (!D.settings.notify || !D.onb) { post({type:'notify', items:[]}); return; }
+    const items = [], t = today(), td = dayIf(t) || {};
+    const ss = sentences(D.dream);
+    for (let i = 0; i < 7; i++){
+      const k = addDays(t, i);
+      const away = i >= 2;
+      items.push({id:'m-'+k, at:at(k, D.settings.morning),
+        title: away && i >= 4 ? 'Можно вернуться в любой день' : ['Письмо от тебя через год','Тебе письмо из следующего года','Минута фильма и одно обещание'][i % 3],
+        body: away && i >= 4 ? 'Хватит одного обещания на 2 минуты. Без упрёков.' : (ss.length ? '«' + ss[i % ss.length].slice(0,90) + '»' : 'Минута фильма и одно обещание на сегодня.')});
+    }
+    if (td.promise && td.kept == null) items.push({id:'e-'+t, at:at(t, D.settings.evening), title:g('Сдержал обещание?', 'Сдержала обещание?', 'Как там обещание?'), body:td.promise});
+    else if (!td.promise) items.push({id:'e-'+t, at:at(t, D.settings.evening), title:'Ещё не поздно', body:'Одно маленькое обещание на вечер тоже считается.'});
+    const soon = Date.now() + 30000;
+    post({type:'notify', items: items.filter(it => it.at > soon && !(td.promise && it.id === 'm-'+t))});
+  }, 300);
+}
+
+/* ---------- UI: общее ---------- */
+let tab = 'today';
+const view = $('#view');
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
+function sheet(html){ $('#toast').classList.remove('on'); $('#sbox').innerHTML = html; $('#sheet').hidden = false; }
+function closeSheet(){ $('#sheet').hidden = true; $('#sbox').innerHTML = ''; }
+function over(html, dark){ const o = $('#over'); o.className = dark ? 'dark' : ''; o.innerHTML = html; o.hidden = false; o.scrollTop = 0; document.body.classList.add('over'); }
+function closeOver(){ stopVoice(); filmStop(); const o = $('#over'); o.hidden = true; o.innerHTML = ''; document.body.classList.remove('over'); A.setMusic(false); render(); }
+/* небо дня: рассвет 5–9, день 9–17, закат 17–21, ночь 21–5; солнце/луна идут по дуге */
+function theme(){
+  const now = new Date(), h = now.getHours(), f = h + now.getMinutes()/60, dark = h >= 21 || h < 5;
+  const ph = dark ? 'night' : h < 9 ? 'dawn' : h < 17 ? 'day' : 'dusk';
+  const b = document.body;
+  ['dawn','day','dusk','night'].forEach(p => b.classList.toggle('ph-'+p, p === ph));
+  b.classList.toggle('night', dark);
+  const t = dark ? (((f - 21) + 24) % 24) / 8 : Math.min(1, Math.max(0, (f - 5) / 16));
+  const arc = Math.sin(Math.PI*t);
+  b.style.setProperty('--sun-x', (58 + 32*t).toFixed(1) + '%');
+  b.style.setProperty('--sun-lift', (dark ? 46 + 24*arc : 4 + 76*arc).toFixed(0) + 'px');
+  b.style.setProperty('--sun-y', (24 - 10*arc).toFixed(1) + '%');
+  post({type:'theme', dark:true});
+}
+/* фото мечты проступает в небе: каждый день другое */
+let skyImg = null;
+async function skyPhoto(){
+  const el = $('#sky .ph'); if (!el) return;
+  const imgs = D.film.filter(f => f && f.img).map(f => f.img);
+  const want = imgs.length ? imgs[dayNo() % imgs.length] : '';
+  if (want === skyImg) return;
+  skyImg = want;
+  if (!want){ el.classList.remove('on'); return; }
+  const u = await fileUrl(want);
+  if (skyImg !== want) return;
+  if (u){ el.style.backgroundImage = 'url("'+u+'")'; el.classList.add('on'); } else el.classList.remove('on');
+}
+/* путь к следующей отметке: 7, 10, 21, 30, 50, 75, 100, 150… */
+const MILES = [3,7,10,21,30,50,75,100,150,200,300,365,500,750,1000];
+function tally(n, fresh){
+  const next = MILES.find(m => m > n) || (Math.floor(n/500)+1)*500;
+  const prev = MILES.filter(m => m <= n).pop() || 0;
+  const span = next - prev, done = n - prev, cells = Math.min(span, 12);
+  const on = Math.floor(done * cells / span), left = next - n;
+  let seg = '';
+  for (let i = 0; i < cells; i++) seg += '<i class="' + (i < on ? 'on' : '') + (fresh && i === on - 1 ? ' new' : '') + '"></i>';
+  return '<div class="tally"><div class="seg">' + seg + '</div><div class="t">До ' + next + ' ' + plural(left,'остался','осталось','осталось') + ' ' + left + '. ' +
+    (left === 1 ? 'Одно обещание.' : n ? 'Ты в пути.' : 'Начни с одного.') + '</div></div>';
+}
+const HILLS = '<svg class="hills" viewBox="0 0 400 74" preserveAspectRatio="none" aria-hidden="true">' +
+  '<path class="h1" d="M0 34C46 14 88 10 132 24s84 30 140 14 96-34 128-26V74H0z"/>' +
+  '<path class="h2" d="M0 52c38-14 78-20 122-10s70 18 112 8 84-30 166-18V74H0z"/>' +
+  '<path class="h3" d="M0 66c60-8 120-10 200-6s140 4 200-2V74H0z"/></svg>';
+const GEAR = '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>';
+const PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg>';
+const hero = (inner) => '<header class="hero">' + inner + '</header>';
+const land = (inner, noSun) => '<section class="land">' + (noSun ? '' : '<div class="sunbox" aria-hidden="true"><i class="sun2"></i></div>') + HILLS + inner + '</section>';
+
+function render(){
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tab));
+  if (!D.onb) { if ($('#over').hidden) onboarding(0); return; }
+  view.innerHTML = '<div class="v-in">' + (tab === 'today' ? vToday() : tab === 'dream' ? vDream() : vPath()) + '</div>';
+  hydrate(view);
+  skyPhoto();
+}
+
+/* ---------- Сегодня ---------- */
+let freshTally = false;
+function vToday(){
+  const t = today(), d = dayIf(t) || {};
+  const h = new Date().getHours();
+  const hi = h < 5 ? 'Не спится' : h < 12 ? 'Доброе утро' : h < 18 ? 'Привет' : 'Добрый вечер';
+  const n = D.kept;
+  const num = freshTally && n > 0
+    ? '<span class="num roll"><span class="o">' + (n-1) + '</span><span class="n">' + n + '</span></span>'
+    : '<span class="num">' + n + '</span>';
+  let top = '<div class="top"><div class="date">' + WD[new Date().getDay()] + ', ' + human(t) + '</div>' +
+    '<button class="gear" data-a="settings" aria-label="Настройки">' + GEAR + '</button></div>' +
+    '<h1 class="hello">' + hi + (nameOf() ? ', <em>' + esc(nameOf()) + '</em>' : '') + '</h1>' +
+    '<div class="score">' + num + '<div class="lbl">' + (n === 0 ? 'пока ноль.<br>Первое сдержанное<br>слово будет сегодня' : plural(n,'раз','раза','раз') + g(' ты<br>сдержал слово', ' ты<br>сдержала слово', '<br>слово сдержано')) +
+    '<small>' + (n ? 'Пропуски не обнуляют' : 'Счёт только растёт') + '</small></div></div>' + tally(n, freshTally);
+  freshTally = false;
+
+  let html = '';
+  if (!d.promise){
+    html += '<div class="card focus" style="--sc:var(--sun)"><div class="cap">' + (h < 5 ? 'Ночь' : h < 12 ? 'Утро' : h < 18 ? 'День' : 'Вечер') + ' · 2 минуты</div><h2>Фильм, письмо из будущего и одно обещание</h2>' +
+      '<p>Минута твоей мечты, короткое письмо и одно дело на сегодня. Больше ничего.</p>' +
+      '<button class="btn" data-a="morning">Смотреть</button>' +
+      '<div class="links"><button class="link" data-a="quickPromise">Сразу к обещанию</button></div></div>';
+  } else if (d.kept == null){
+    html += '<div class="card focus" style="--sc:var(--leaf)"><div class="cap">Твоё слово на сегодня</div><h2' + (String(d.promise).length > 55 ? ' class="long"' : '') + '>' + esc(d.promise) + '</h2>' +
+      (d.mini ? '<p>Тяжёлый день? Хватит и этого: <b>' + esc(d.mini) + '</b></p>' : '') + (d.ifThen ? '<p class="ifthen">' + esc(d.ifThen) + '</p>' : '') +
+      '<button class="hold" data-a="kept" aria-label="' + keptWord() + ': удерживай"><span class="fill"></span><span class="knob"><svg viewBox="0 0 70 70"><circle cx="35" cy="35" r="32"/></svg><b></b></span>' +
+      '<span class="lbl">' + keptWord() + '<small>Удерживай, пока не заполнится</small></span>' +
+      '<span class="ink" aria-hidden="true"><i></i><span class="lbl">' + keptWord() + '<small>Удерживай, пока не заполнится</small></span></span></button>' +
+      '<div class="links"><button class="link" data-a="notKept">Сегодня не вышло</button><button class="link" data-a="quickPromise">Изменить</button></div></div>';
+  } else if (d.kept === true){
+    html += '<div class="card focus kept-today"><span class="stamp">Сдержано</span><div class="cap">Сегодня</div><h2' + (String(d.promise).length > 55 ? ' class="long"' : '') + '>' + esc(d.promise) + '</h2>';
+    if (!d.proof && !d.proofSkip){
+      html += '<p>Сохрани момент: фото или 15 секунд голосом. В воскресенье послушаешь всю неделю.</p>' +
+        '<div class="row"><button class="btn small" data-a="proofPhoto" style="--sc:var(--skyb)">Фото</button><button class="btn small" data-a="proofVoice" style="--sc:var(--coral)">Голос</button></div>' +
+        '<div class="links"><button class="link" data-a="proofSkip">Пропустить</button></div>';
+    } else {
+      if (d.proof && d.proof.type === 'photo') html += '<div class="thumbs"><div class="ph" data-img="' + esc(d.proof.file) + '"></div></div>';
+      if (d.proof && d.proof.type === 'voice') html += '<div class="voice"><button class="pbtn" data-a="play" data-f="' + esc(d.proof.file) + '">' + PLAY + '</button><div class="t">' + esc(d.proof.text || 'Голосовая заметка') + '</div></div>';
+      if (d.reply) html += '<p style="margin-top:12px;color:var(--ink);font-weight:600">' + esc(d.reply) + '</p>';
+      html += '<p style="margin-top:12px">Готово. Завтра будет ещё одно.</p>';
+    }
+    if (d.bonus) html += '<p style="margin-top:12px"><span class="chip" style="--sc:var(--honey)">Бонус</span> <b>' + esc(d.bonus) + '</b>. ' + g('Заработал', 'Заработала', 'Заслужено') + ', забирай.</p>';
+    html += '</div>';
+  } else {
+    html += '<div class="card focus" style="--sc:var(--coral)"><div class="cap">Сегодня</div><h2>Не вышло. Бывает</h2><p>Счёт на месте. Завтра возьми шаг поменьше. Главное, не пропустить второй день подряд.</p>' +
+      '<div class="links"><button class="link" data-a="undoKept">' + g('Всё-таки сдержал', 'Всё-таки сдержала', 'Всё-таки получилось') + '</button></div></div>';
+  }
+
+  if (d.letter){
+    html += '<div class="card" data-a="readLetter" style="--sc:var(--skyb)"><div class="cap">Письмо от тебя через год</div><div class="letter-text clip" style="margin-top:12px">' + esc(d.letter) + '</div>' +
+      '<div class="links"><span class="link">Прочитать целиком</span></div></div>';
+  }
+  html += bossCard();
+  const wk = weekDue(); if (wk) html += '<div class="card hot" style="--sc:var(--skyb)"><div class="cap">Неделя</div><h2>Итоги недели готовы</h2><p>Твои фото, голосовые и счёт за 7 дней.</p><button class="btn" data-a="tab" data-v="path" style="--sc:var(--skyb)">Открыть</button></div>';
+  if (between(D.month.start, t) >= 29) html += '<div class="card hot" style="--sc:var(--leaf)"><div class="cap">30 дней</div><h2>Отчёт месяца готов</h2><p>' + g('Что ты обещал себе 30 дней назад и что сделал на самом деле.', 'Что ты обещала себе 30 дней назад и что сделала на самом деле.', 'Обещание себе 30 дней назад и то, что сделано на самом деле.') + '</p><button class="btn" data-a="monthReport" style="--sc:var(--leaf)">Открыть отчёт</button></div>';
+  return hero(top) + land(html);
+}
+let bossHitFresh = false;
+function bossCard(){
+  const b = D.boss;
+  if (!b) return '<div class="card" style="--sc:var(--coral)"><div class="cap">Босс недели</div><h2>Какое дело ты откладываешь?</h2><p>Звонок, разговор, решение. Неделя маленьких ударов, и его нет.</p><button class="btn ghost" data-a="newBoss">Назначить босса</button></div>';
+  const dn = between(b.since, today()) + 1;
+  if (b.won) return '';
+  const hp = Math.max(1, 7 - b.hits.length);
+  let bar = '';
+  for (let i = 0; i < 7; i++) bar += '<i class="' + (i >= hp ? 'off' : '') + (bossHitFresh && i === hp ? ' hit' : '') + '"></i>';
+  bossHitFresh = false;
+  let h = '<div class="card hot" style="--sc:var(--coral)"><div class="cap">Босс недели · день ' + Math.min(dn,7) + ' из 7</div><h2>' + esc(b.title) + '</h2>';
+  h += '<div class="hp">' + bar + '</div><div class="hp-t"><span>' + (b.hits.length ? b.hits.length + ' ' + plural(b.hits.length,'удар','удара','ударов') : 'Ещё ни одного удара') + '</span>' +
+    (b.hits.length ? '<span>последний: ' + esc(shortQ(b.hits[b.hits.length-1].t, 28)) + '</span>' : '<span>начни с самого маленького</span>') + '</div>';
+  if (dn > 7){
+    h += '<p style="margin-top:12px">Неделя прошла, а босс жив.' + (D.stake ? ' Ставка: <b>' + esc(D.stake) + '</b>.' : '') + '</p>' +
+      '<div class="row"><button class="btn small" data-a="bossWon" style="--sc:var(--leaf)">' + g('Всё-таки победил', 'Всё-таки победила', 'Всё-таки победа') + '</button><button class="btn small ghost" data-a="bossLost">Отдаю ставку</button></div>';
+  } else {
+    h += '<div class="row"><button class="btn small ghost" data-a="bossHit">' + g('Ударил сегодня', 'Ударила сегодня', 'Удар сегодня') + '</button><button class="btn small" data-a="bossWon" style="--sc:var(--leaf)">' + g('Победил', 'Победила', 'Победа') + '</button></div>';
+  }
+  return h + '</div>';
+}
+
+/* ---------- утро: фильм → письмо → обещание ---------- */
+let filmTimer = 0, filmToken = 0;
+const fromLine = () => 'От: ' + (nameOf() || 'тебя') + ', через год';
+/* подпись коуча «— Имя, 21 декабря 2027» уже в тексте письма */
+const SIGNED = /\n— [^\n]{1,40}, \d{1,2} [а-яё]+ \d{4}/;
+function filmStop(){ filmToken++; clearTimeout(filmTimer); stopVoice(); if (window.Film) Film.stop(); }
+let morningBusy = false;
+function waitLetter(){
+  over('<button class="x" data-a="closeOver">×</button><div class="letter" id="wl"><div class="cap">' + human(today()) + '</div>' +
+    '<div class="paper"><div class="from">' + esc(fromLine()) + '</div><div class="letter-text typing">Пишу письмо…</div></div></div>');
+}
+async function morning(){
+  if (morningBusy) return;
+  morningBusy = true;
+  try {
+    A.unlock && A.unlock();
+    const d = day();
+    let ready = !!d.letter, waited = false;
+    const letterP = d.letter ? Promise.resolve(null) : makeLetter().catch(() => null);
+    letterP.then(() => { ready = true; });
+    if (filmFrames().length) await playFilm();
+    await Promise.resolve();
+    if (!ready){ waitLetter(); waited = true; }
+    const L = await letterP;
+    if (L){ Object.assign(d, {letter:L.letter, options:L.options, genre:L.genre, hook:L.hook, obstacle:L.obstacle}); save(); }
+    if (!d.letter){ const O = Coach.offlineLetter(cctx()); Object.assign(d, {letter:O.letter, options:O.options, genre:O.genre, hook:O.hook, obstacle:O.obstacle}); save(); }
+    if (waited && !$('#wl')) { render(); return; }   // закрыл ожидание: письмо уже на главном экране
+    showLetter(true);
+  } finally { morningBusy = false; }
+}
+async function makeLetter(){
+  const ctx = cctx(), p = Coach.letterPrompt(ctx);
+  const t = await ask(p.system, p.user, p.maxTokens, p.effort);
+  return t ? Coach.parseLetter(t, ctx) : null;
+}
+const filmFrames = () => D.film.filter(f => f && ((f.text && String(f.text).trim()) || f.img || (f.imgs && f.imgs.length)));
+function playFilm(){
+  if (window.Film){ if (!filmFrames().length) return Promise.resolve(); over('', true); return Film.play($('#over'), D, {dayNumber: between(D.start || today(), today()) + 1}); }
+  return new Promise(resolve => {
+    const fr = filmFrames();
+    if (!fr.length) return resolve();
+    const tok = ++filmToken;
+    over('<div class="film" data-a="filmNext">' + fr.map((f,i) =>
+      '<div class="sl" data-i="'+i+'">' + (f.img ? '<div class="bg" data-img="'+esc(f.img)+'"></div>' : '<div class="noimg"></div>') + '<div class="shade"></div><div class="cap2"></div></div>').join('') +
+      '<div class="bar">' + fr.map(() => '<i><b></b></i>').join('') + '</div>' +
+      '<button class="x" data-a="filmSkip">×</button><div class="hint">Нажми, чтобы листать</div></div>', true);
+    hydrate($('#over'));
+    const hasVoice = fr.some(f => f.voice);
+    if (!hasVoice) A.setMusic(true);
+    let i = -1;
+    const finish = () => { if (tok !== filmToken) return; filmToken++; clearTimeout(filmTimer); stopVoice(); A.setMusic(false); resolve(); };
+    window.__filmNext = () => { if (tok !== filmToken) return; stopVoice(); clearTimeout(filmTimer); next(); };
+    window.__filmSkip = finish;
+    function next(){
+      i++;
+      if (i >= fr.length) return finish();
+      const sl = document.querySelectorAll('.film .sl'), bars = document.querySelectorAll('.film .bar i');
+      sl.forEach((s,j) => s.classList.toggle('on', j === i));
+      bars.forEach((b,j) => b.classList.toggle('done', j < i));
+      const bar = bars[i] && bars[i].querySelector('b');
+      const cap = sl[i].querySelector('.cap2');
+      cap.innerHTML = String(fr[i].text||'').split(/\s+/).map((w,k) => '<span style="animation-delay:'+(0.25+k*0.09)+'s">'+esc(w)+'&nbsp;</span>').join('');
+      const f = fr[i];
+      const dur = Math.max(4200, Math.min(9000, String(f.text||'').length * 75));
+      const me = i;
+      if (f.voice){
+        const est = Math.max(2500, (f.dur||4)*1000);
+        if (bar){ bar.style.transition = 'transform ' + est + 'ms linear'; requestAnimationFrame(() => bar.style.transform = 'scaleX(1)'); }
+        playVoice(f.voice).then(() => { if (tok === filmToken && i === me){ clearTimeout(filmTimer); filmTimer = setTimeout(next, 900); } });
+      } else {
+        if (bar){ bar.style.transition = 'transform ' + dur + 'ms linear'; requestAnimationFrame(() => bar.style.transform = 'scaleX(1)'); }
+        filmTimer = setTimeout(next, dur);
+      }
+    }
+    setTimeout(next, 250);
+  });
+}
+function showLetter(withPromise){
+  const d = day();
+  over('<button class="x" data-a="closeOver">×</button><div class="letter"><div class="cap">' + human(today()) + '</div>' +
+    '<div class="paper"><div class="from">' + esc(fromLine()) + '</div><div class="letter-text typing" id="lt"></div><div class="sig" id="sig" style="opacity:0">' + (SIGNED.test(d.letter||'') ? '' : '— ты') + '</div></div>' +
+    (withPromise ? '<button class="btn" id="toPromise" data-a="choosePromise" style="opacity:0;transition:opacity .5s">Выбрать обещание</button>' : '<button class="btn ghost" data-a="closeOver">Закрыть</button>') + '</div>');
+  const el = $('#lt'), txt = d.letter || '';
+  let n = 0;
+  const step = () => {
+    if (!el.isConnected) return;
+    n = Math.min(txt.length, n + 3);
+    el.textContent = txt.slice(0, n);
+    if (n < txt.length) setTimeout(step, 18);
+    else { el.classList.remove('typing'); $('#sig').style.opacity = 1; const b = $('#toPromise'); if (b) b.style.opacity = 1; }
+  };
+  step();
+  el.parentNode.addEventListener('click', () => { n = txt.length - 1; });
+}
+let chosen = null;
+function choosePromise(){
+  const d = day();
+  const valid = Array.isArray(d.options) ? d.options.filter(o => o && typeof o.t === 'string' && o.t.trim()) : [];
+  const opts = valid.length ? valid : Coach.offlineOptions(cctx());
+  d.options = opts; chosen = null;
+  over('<button class="x" data-a="closeOver">×</button><div class="cap">Одно обещание</div><h1 class="step-h">Что ты точно сделаешь сегодня?</h1>' +
+    '<p class="step-p">Маленькое, но настоящее. Сдержанное маленькое лучше несдержанного большого.</p><div class="opts">' +
+    opts.map((o,i) => '<button class="opt" data-a="pickOpt" data-i="'+i+'"><small>'+esc(o.k||'Вариант')+'</small>'+esc(o.t)+(o.ifThen?'<em class="ifthen">'+esc(o.ifThen)+'</em>':'')+'</button>').join('') +
+    '</div><input class="field" id="own" placeholder="Или своё обещание…" maxlength="120">' +
+    '<button class="btn" data-a="setPromise">Обещаю</button>');
+}
+function setPromise(){
+  const d = day();
+  const own = ($('#own') && $('#own').value.trim()) || '';
+  let p = null;
+  if (own) p = {t:own, mini:''};
+  else if (chosen != null) p = d.options[chosen];
+  if (!p || !p.t) { toast('Выбери вариант или напиши своё'); return; }
+  d.promise = p.t; d.mini = p.mini || ''; d.ifThen = p.ifThen || ''; d.pk = own ? '' : (p.k || ''); d.kept = null;
+  haptic('medium'); A.sfx && A.sfx('stamp');
+  save(); closeOver(); view.scrollTop = 0; toast('Обещание записано');
+}
+
+/* ---------- вечер ---------- */
+function kept(){
+  const d = day();
+  if (d.kept !== true){ d.kept = true; D.kept++; freshTally = true; }
+  if (D.boss && !D.boss.won && /босс|удар/i.test((d.pk || '') + ' ' + (d.promise || '')) && !D.boss.hits.some(h => h.d === today())){ D.boss.hits.push({d:today(), t:d.promise}); bossHitFresh = true; }
+  // случайный бонус: примерно каждый четвёртый день, но не два дня подряд
+  const last = D.lastBonus ? between(D.lastBonus, today()) : 99;
+  if (!d.bonus && D.rewards.length && last > 1 && Math.random() < 0.27){ d.bonus = rnd(D.rewards); D.lastBonus = today(); }
+  haptic('success'); A.sfx && A.sfx('stamp');
+  save(); render();
+  if (d.bonus) setTimeout(() => sheet('<div class="bonus"><div class="cap">Случайный бонус</div><div class="ico"></div><h1 class="step-h">' + esc(d.bonus) + '</h1><p class="step-p">Выпал сегодня. ' + g('Ты его заработал', 'Ты его заработала', 'Он заслужен') + ', так что без чувства вины.</p><button class="btn" data-a="closeSheet">Забираю</button></div>'), 1100);
+}
+/* «Сдержал» долгим нажатием: кольцо и заливка растут ~0.8 с, отпустил раньше — откат */
+const HOLD_MS = 800;
+let holdSt = null;
+function holdStart(el, e){
+  if (holdSt || el.classList.contains('done')) return;
+  try { el.setPointerCapture && e && el.setPointerCapture(e.pointerId); } catch(_){}
+  A.unlock && A.unlock();
+  haptic('light'); A.sfx && A.sfx('tap');
+  el.classList.add('holding');
+  const t0 = performance.now();
+  holdSt = {el, half:false, raf:0};
+  const tick = now => {
+    if (!holdSt || holdSt.el !== el) return;
+    const p = Math.min(1, (now - t0) / HOLD_MS);
+    const eased = 1 - Math.pow(1 - p, 1.6);
+    el.style.setProperty('--p', eased.toFixed(4));
+    if (p > .5 && !holdSt.half){ holdSt.half = true; haptic('light'); }
+    if (p >= 1){ holdSt = null; el.classList.remove('holding'); el.classList.add('done'); keptBurst(el); return; }
+    holdSt.raf = requestAnimationFrame(tick);
+  };
+  holdSt.raf = requestAnimationFrame(tick);
+}
+function holdEnd(early){
+  if (!holdSt) return;
+  const el = holdSt.el; cancelAnimationFrame(holdSt.raf); holdSt = null;
+  el.classList.remove('holding'); el.style.setProperty('--p', 0);
+  if (early){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); toast('Держи до конца круга'); }
+}
+function keptBurst(el){
+  const r = el ? (el.querySelector('.knob') || el).getBoundingClientRect() : {left:innerWidth/2, top:innerHeight/2, width:0, height:0};
+  const x = r.left + r.width/2, y = r.top + r.height/2;
+  haptic('medium'); A.sfx && A.sfx('stage');
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const b = document.createElement('div');
+  b.className = 'burst'; b.style.setProperty('--x', x + 'px'); b.style.setProperty('--y', y + 'px');
+  const C = ['#FFB43C','#FFC94F','#86D98F','#FF8662','#8FCBFF','#FFFFFF'];
+  let s = '<i class="disc"></i>';
+  if (!reduce){
+    s += '<i class="rays"></i><i class="ring"></i>';
+    for (let i = 0; i < 34; i++){
+      const a = Math.random() * Math.PI * 2, dist = 160 + Math.random() * Math.max(innerWidth, innerHeight) * .6;
+      s += '<i class="s" style="--c:' + C[i % C.length] + ';--dx:' + (Math.cos(a)*dist).toFixed(0) + 'px;--dy:' + (Math.sin(a)*dist + 120).toFixed(0) + 'px;--r:' + (Math.random()*720-360).toFixed(0) +
+        'deg;--w:' + (6 + Math.random()*6).toFixed(0) + 'px;--h:' + (14 + Math.random()*16).toFixed(0) + 'px;--d:' + (0.9 + Math.random()*0.5).toFixed(2) + 's;--dl:' + (Math.random()*0.08).toFixed(2) + 's"></i>';
+    }
+  }
+  s += '<b class="plus">+1</b>';
+  b.innerHTML = s;
+  document.body.appendChild(b);
+  setTimeout(() => { kept(); }, reduce ? 50 : 420);
+  setTimeout(() => b.remove(), 1700);
+}
+/* для автотестов: сразу засчитать, как после удержания */
+window.__keptNow = () => { const el = document.querySelector('.hold[data-a=kept]'); if (el){ el.classList.add('done'); keptBurst(el); } else kept(); };
+document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('.hold[data-a=kept]'); if (el && e.button === 0){ e.preventDefault(); holdStart(el, e); } });
+document.addEventListener('pointerup', () => holdEnd(true));
+document.addEventListener('pointercancel', () => holdEnd(false));
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.hold')) e.preventDefault(); });
+function notKept(){ const d = day(); if (d.kept === true) D.kept = Math.max(0, D.kept-1); d.kept = false; save(); render(); }
+function undoKept(){ kept(); }
+async function proofPhoto(){
+  const n = await pickPhoto(); if (!n) return;
+  const d = day(); d.proof = {type:'photo', file:n}; save(); render();
+}
+let recOn = false, recT0 = 0, recTick = 0;
+function recSheet(title, sub, onDone, maxSec){
+  sheet('<div class="cap">Голос</div><h1 class="step-h">' + esc(title) + '</h1><p class="step-p">' + esc(sub) + '</p>' +
+    '<div class="rec" id="rec"><button class="ring" data-a="recToggle"><b></b></button><div class="tm" id="rtm">Нажми и говори</div></div>' +
+    '<button class="link" data-a="closeSheet" style="width:100%;text-align:center">Отмена</button>');
+  window.__recDone = onDone; window.__recMax = maxSec || 15;
+}
+async function recToggle(){
+  const box = $('#rec');
+  if (!recOn){
+    const name = uid('v') + '.m4a';
+    const r = await call('recStart', {name});
+    if (!r.ok){ toast(r.err || 'Запись не включилась'); return; }
+    recOn = true; recT0 = Date.now(); box.classList.add('on'); haptic('medium');
+    window.__recName = name;
+    clearInterval(recTick);
+    recTick = setInterval(() => {
+      const s = (Date.now()-recT0)/1000, left = Math.max(0, Math.ceil(window.__recMax - s));
+      const el = $('#rtm'); if (el) el.textContent = '0:' + pad(left);
+      if (s >= window.__recMax) recToggle();
+    }, 250);
+  } else {
+    recOn = false; clearInterval(recTick); box && box.classList.remove('on');
+    const el = $('#rtm'); if (el) el.textContent = 'Сохраняю…';
+    const r = await call('recStop', {transcribe:true});
+    closeSheet();
+    if (r.ok && window.__recDone) window.__recDone({file:r.name || window.__recName, dur:r.dur||0, text:r.text||''});
+  }
+}
+function proofVoice(){
+  recSheet(g('Что ты сделал сегодня?', 'Что ты сделала сегодня?', 'Что сегодня получилось?'), 'До 15 секунд. В воскресенье послушаешь всё подряд.', async v => {
+    const d = day(); d.proof = {type:'voice', file:v.file, text:v.text, dur:v.dur}; save(); render();
+    if (v.text){
+      const ctx = cctx();
+      let r = null;
+      if (hasAI()){ const p = Coach.proofReplyPrompt(ctx, v.text); const t = await ask(p.system, p.user, p.maxTokens, p.effort); r = t && Coach.parseReply(t, ctx); }
+      if (!r && Coach.offlineProofReply) r = Coach.offlineProofReply(ctx, v.text);
+      if (r){ d.reply = r; save(); if (tab === 'today') render(); }
+    }
+  });
+}
+
+/* ---------- босс ---------- */
+function newBoss(){
+  sheet('<div class="cap">Босс недели</div><h1 class="step-h">Дело, которое ты тянешь</h1><p class="step-p">Звонок, разговор, решение, документ. Семь дней маленьких ударов.</p>' +
+    '<input class="field" id="bt" maxlength="90" placeholder="Например: позвонить насчёт…" value="' + esc(D.boss && !D.boss.won && between(D.boss.since,today()) <= 7 ? D.boss.title : '') + '">' +
+    '<input class="field" id="bs" maxlength="90" placeholder="Ставка, если не победишь (необязательно)" value="' + esc(D.stake||'') + '">' +
+    '<p class="step-p" style="font-size:13.5px;margin-top:8px">Например: «перевести другу сумму, которую жалко» или «неделя без YouTube». Только то, что правда отдашь.</p>' +
+    '<button class="btn" data-a="saveBoss">Вызов принят</button>');
+}
+function saveBoss(){
+  const t = $('#bt').value.trim(); if (!t) { toast('Напиши, что это за дело'); return; }
+  D.stake = $('#bs').value.trim();
+  if (D.boss && !D.boss.won && D.boss.title !== t && D.boss.hits.length) D.bossLog.push(Object.assign({}, D.boss, {end:today(), lost:true}));
+  if (!D.boss || D.boss.won || D.boss.title !== t) D.boss = {id:uid('b'), title:t, since:today(), hits:[], won:null};
+  save(); closeSheet(); render(); toast('Босс назначен на 7 дней');
+}
+function bossHit(){
+  sheet('<div class="cap">Удар по боссу</div><h1 class="step-h">' + g('Что сделал сегодня?', 'Что сделала сегодня?', 'Какой шаг сегодня?') + '</h1><input class="field" id="bh" maxlength="90" placeholder="' + g('Нашёл номер, написал первую фразу…', 'Нашла номер, написала первую фразу…', 'Номер найден, первая фраза написана…') + '"><button class="btn" data-a="saveHit">Засчитать удар</button>');
+}
+function saveHit(){
+  const t = $('#bh').value.trim() || 'удар';
+  D.boss.hits = D.boss.hits.filter(h => h.d !== today()); D.boss.hits.push({d:today(), t});
+  bossHitFresh = true; haptic('medium'); A.sfx && A.sfx('card'); save(); closeSheet(); render();
+}
+function bossWon(){
+  const b = D.boss; b.won = today();
+  D.bossLog.push(Object.assign({}, b));
+  haptic('success'); A.sfx && A.sfx('stage');
+  const dn = between(b.since, today()) + 1;
+  sheet('<div class="bonus"><div class="cap">Босс повержен</div><div class="ico"></div><h1 class="step-h">' + esc(b.title) + '</h1><p class="step-p">' + dn + ' ' + plural(dn,'день','дня','дней') + ', ' + b.hits.length + ' ' + plural(b.hits.length,'удар','удара','ударов') + '. Вот так это и делается: по удару в день.</p><button class="btn" data-a="newBossAfter">Следующий босс</button><button class="link" data-a="closeSheet" style="width:100%;text-align:center">Потом</button></div>');
+  D.boss = null; save(); render();
+}
+function bossLost(){
+  D.bossLog.push(Object.assign({}, D.boss, {end:today(), lost:true}));
+  D.boss = null; D.stake = ''; save(); render(); newBoss();
+}
+
+/* ---------- Мечта: текст и фильм ---------- */
+function vDream(){
+  const imgs = D.film.filter(f => f && f.img).slice(0,3);
+  let col = imgs.map(f => '<div class="p" data-img="'+esc(f.img)+'"></div>').join('');
+  for (let i = imgs.length; i < 3; i++) col += '<div class="p empty" data-a="fmAdd" data-v="future">+</div>';
+  const top = '<div class="top"><div class="date">Твоя мечта</div></div><h1 class="hello">Жизнь через год, <em>как будто она уже есть</em></h1>' +
+    '<div class="collage">' + col + '</div>';
+  let h = '<div class="card" data-a="editDream" style="--sc:var(--sun)"><div class="cap">Как ты живёшь</div><div class="letter-text" style="margin-top:12px">' + esc(D.dream || 'Пока пусто. Нажми и напиши пару фраз в настоящем времени.') + '</div><div class="links"><span class="link">Изменить</span></div></div>';
+  h += '<div class="sec">Фильм мечты</div><p class="soft" style="font-size:14.5px;line-height:1.45;margin:0 2px">Три акта: где ты сейчас, момент решения и жизнь через год. До 4 фото в кадре, фраза и твой голос. Утром это минута, которая напоминает, ради чего всё.</p>';
+  h += window.Film ? Film.editorHTML(D) : '';
+  h += '<div class="sec">Цель на 30 дней</div><div class="card" data-a="editMonth" style="--sc:var(--leaf)"><div class="cap">Отчёт ' + human(addDays(D.month.start, 29)) + '</div><p style="margin-top:10px">' + (D.month.promise ? '<b>' + esc(D.month.promise) + '</b>' : 'Не задана. Нажми, чтобы задать.') + '</p></div>';
+  h += '<div class="sec">Награды для бонуса</div><div class="card" data-a="editRewards" style="--sc:var(--honey)"><div class="cap">Иногда выпадают после «Сдержал»</div><p style="margin-top:10px">' + D.rewards.map(esc).join(' · ') + '</p></div>';
+  return hero(top) + land(h);
+}
+function editText(title, sub, value, onSave, area, ph){
+  sheet('<h1 class="step-h">' + esc(title) + '</h1>' + (sub ? '<p class="step-p">' + esc(sub) + '</p>' : '') +
+    (area ? '<textarea class="field" id="et" placeholder="'+esc(ph||'')+'">' + esc(value||'') + '</textarea>' : '<input class="field" id="et" placeholder="'+esc(ph||'')+'" value="' + esc(value||'') + '">') +
+    '<button class="btn" data-a="saveText">Сохранить</button>');
+  window.__saveText = () => { onSave($('#et').value.trim()); save(); closeSheet(); render(); };
+}
+async function frameVoice(i){
+  recSheet('Скажи фразу вслух', '«' + (D.film[i].text || '…') + '». Спокойно, как о том, что уже есть.', v => {
+    if (D.film[i].voice) post({type:'delFile', name:D.film[i].voice});
+    D.film[i].voice = v.file; D.film[i].dur = v.dur; save(); refreshFilmEditor();
+  }, 20);
+}
+
+/* ---------- Путь: неделя, голоса, месяц ---------- */
+function weekDays(){ const t = today(); return [...Array(7)].map((_,i) => addDays(t, i-6)); }
+function weekDue(){
+  const dw = new Date().getDay();
+  if (dw !== 0) return false;
+  return weekDays().some(k => D.days[k] && D.days[k].kept === true) && !(D.weekSeen === today());
+}
+function vPath(){
+  if (weekDue()){ D.weekSeen = today(); save(); }
+  const ks = weekDays();
+  const kc = ks.filter(k => D.days[k] && D.days[k].kept === true).length;
+  const top = '<div class="top"><div class="date">Путь · последние 7 дней</div></div>' +
+    '<div class="big">' + kc + '<small> из 7</small></div><h1 class="hello" style="margin-top:6px">' + (kc >= 5 ? 'Сильная неделя' : kc >= 3 ? 'Держишь ритм' : kc ? 'Есть начало' : 'Неделя ждёт первого сдержанного слова') + '</h1>' +
+    '<div class="week">' + ks.map(k => { const d = D.days[k]; const c = d && d.kept === true ? 'k' : d && d.kept === false ? 'n' : ''; return '<div class="c '+c+(k===today()?' t':'')+'"><b></b><span>'+WDS[parse(k).getDay()]+'</span></div>'; }).join('') + '</div>';
+  const photos = [], voices = [];
+  Object.keys(D.days).sort().reverse().forEach(k => { const p = D.days[k].proof; if (!p) return; (p.type === 'photo' ? photos : voices).push(Object.assign({k}, p)); });
+  const wPhotos = photos.filter(p => ks.includes(p.k)), wVoices = voices.filter(p => ks.includes(p.k));
+  let h = '<div class="card" style="--sc:var(--coral)"><div class="cap">Голосовые за неделю</div>' + (wVoices.length ? wVoices.map(v => '<div class="voice"><button class="pbtn" data-a="play" data-f="'+esc(v.file)+'">'+PLAY+'</button><div><div class="d">'+human(v.k)+'</div><div class="t">'+esc(v.text||'Голосовая заметка')+'</div></div></div>').join('') + (wVoices.length > 1 ? '<button class="btn ghost" data-a="playAll">Слушать подряд</button>' : '') : '<p style="margin-top:8px">Пока пусто. Вечером после «' + keptWord() + '» запиши 15 секунд.</p>') + '</div>';
+  if (wPhotos.length) h += '<div class="card" style="--sc:var(--skyb)"><div class="cap">Фото за неделю</div><div class="thumbs">' + wPhotos.map(p => '<div class="ph" data-img="'+esc(p.file)+'"></div>').join('') + '</div></div>';
+  h += '<div class="card hot" style="--sc:var(--skyb)"><div class="cap">Разбор недели</div>' + (D.review && D.review.k === today() ? '<div class="letter-text" style="margin-top:12px;font-size:16px">' + esc(D.review.t) + '</div>' : '<p style="margin-top:8px">' + (hasAI() ? 'ИИ посмотрит на обещания и голосовые и честно скажет, что работает, а что нет.' : 'Подключи ИИ в настройках, и здесь будет честный разбор недели.') + '</p>' + (hasAI() ? '<button class="btn" data-a="review" style="--sc:var(--skyb)">Разобрать неделю</button>' : '')) +
+    '<button class="btn ghost" data-a="shareWeek">Отправить отчёт другу</button></div>';
+  const md = between(D.month.start, today()) + 1;
+  h += '<div class="sec">30 дней</div><div class="card" style="--sc:var(--leaf)"><div class="cap">День ' + Math.min(md,30) + ' из 30</div><div class="tally" style="max-width:none;margin-top:12px"><div class="seg">' + [...Array(30)].map((_,i) => '<i class="' + (i < Math.min(md,30) ? 'on' : '') + '" style="height:6px"></i>').join('') + '</div></div><p style="margin-top:12px">' + (D.month.promise ? 'Цель: <b>' + esc(D.month.promise) + '</b>' : 'Цель месяца не задана.') + '</p>' + (md >= 30 ? '<button class="btn" data-a="monthReport" style="--sc:var(--leaf)">Отчёт месяца</button>' : '') + '</div>';
+  if (D.bossLog.length) h += '<div class="sec">Боссы</div><div class="card">' + D.bossLog.slice().reverse().map(b => '<p style="padding:6px 0">' + (b.won ? '<span class="chip" style="--sc:var(--leaf)">победа</span> ' : '<span class="chip" style="--sc:var(--faint)">не в этот раз</span> ') + esc(b.title) + ' <span class="cap">' + (b.hits||[]).length + ' ' + plural((b.hits||[]).length,'удар','удара','ударов') + '</span></p>').join('') + '</div>';
+  return hero(top) + land(h, true);
+}
+async function playAll(el){
+  if (playAllOn){ stopVoice(); return; }
+  const ks = weekDays().slice().reverse();   // как в списке: сначала новые
+  const vs = ks.map(k => D.days[k] && D.days[k].proof).filter(p => p && p.type === 'voice');
+  const tok = ++playAllTok;
+  playAllOn = true;
+  if (el) el.textContent = 'Остановить';
+  try {
+    for (const v of vs){
+      if (tok !== playAllTok) break;
+      toast(v.text ? v.text.slice(0,60) : 'Голосовая заметка');
+      await playVoice(v.file);
+    }
+  } finally {
+    playAllOn = false;
+    if (el && el.isConnected) el.textContent = 'Слушать подряд';
+  }
+}
+function weekText(){
+  const ks = weekDays();
+  const lines = ks.map(k => { const d = D.days[k]; return WDS[parse(k).getDay()] + ' ' + human(k) + ': ' + (d && d.promise ? (d.kept === true ? '✓ ' : d.kept === false ? '✗ ' : '· ') + d.promise : '—'); });
+  const kc = ks.filter(k => D.days[k] && D.days[k].kept === true).length;
+  return 'Мой отчёт за неделю' + (nameOf() ? ', ' + nameOf() : '') + '\n' + g('Сдержал обещаний', 'Сдержала обещаний', 'Сдержано обещаний') + ': ' + kc + ' из 7.\n\n' + lines.join('\n') +
+    (D.boss ? '\n\nБосс недели: ' + D.boss.title + ', ' + D.boss.hits.length + ' ' + plural(D.boss.hits.length,'удар','удара','ударов') : '') +
+    '\n\nЧерез неделю спроси с меня.';
+}
+async function review(){
+  toast('Разбираю неделю…');
+  const ctx = cctx(), p = Coach.reviewPrompt(ctx);
+  const t0 = await ask(p.system, p.user, p.maxTokens, p.effort);
+  const t = t0 && Coach.parseReview(t0, ctx);
+  if (t){ D.review = {k:today(), t:t.trim()}; save(); render(); }
+}
+function monthReport(){
+  const ks = [...Array(30)].map((_,i) => addDays(D.month.start, i));
+  const kept = ks.filter(k => D.days[k] && D.days[k].kept === true);
+  const photos = ks.map(k => D.days[k] && D.days[k].proof).filter(p => p && p.type === 'photo');
+  over('<button class="x" data-a="closeOver">×</button><div class="cap">' + human(D.month.start) + ' — ' + human(ks[29]) + '</div><h1 class="step-h">Отчёт за 30 дней</h1>' +
+    '<div class="card" style="--sc:var(--ochre)"><div class="cap">' + g('Ты обещал себе', 'Ты обещала себе', 'Обещание себе') + '</div><h2>' + esc(D.month.promise || 'Цель не была задана') + '</h2></div>' +
+    '<div class="card flat"><div class="cap">' + g('Что ты сделал на самом деле', 'Что ты сделала на самом деле', 'Что сделано на самом деле') + ' · ' + kept.length + ' из 30</div>' + (kept.length ? kept.map(k => '<p style="padding:5px 0"><span class="cap">' + human(k) + '</span><br>' + esc(D.days[k].promise) + '</p>').join('') : '<p>Пока пусто. Это тоже честный ответ.</p>') + '</div>' +
+    (photos.length ? '<div class="card flat"><div class="cap">Плёнка месяца</div><div class="thumbs">' + photos.map(p => '<div class="ph" data-img="'+esc(p.file)+'"></div>').join('') + '</div></div>' : '') +
+    '<button class="btn" data-a="newMonth">Начать новые 30 дней</button>');
+  hydrate($('#over'));
+}
+function newMonth(){
+  editText('Цель на следующие 30 дней', 'Что конкретно ты сделаешь? Одно предложение.', '', v => {
+    D.months.push(Object.assign({}, D.month, {end:today()}));
+    D.month = {start:today(), promise:v};
+  }, false, 'Через 30 дней я…');
+  closeOver();
+}
+
+/* ---------- настройки ---------- */
+let notifyPending = null, genderPending = null;
+const notifyText = on => on ? 'Включены: утром письмо, вечером «' + keptAsk() + '»' : 'Выключены';
+/* «Он / Она»: повторное нажатие снимает выбор */
+const genderPick = (v, a) => '<div class="g-pick" role="group" aria-label="Как к тебе обращаться" style="display:flex;gap:10px;margin-top:10px">' +
+  [['m','Он'],['f','Она']].map(([k, t]) => '<button type="button" class="opt' + (v === k ? ' sel' : '') + '" style="flex:1;min-width:0" data-a="' + a + '" data-v="' + k + '" aria-pressed="' + (v === k) + '">' + t + '</button>').join('') + '</div>';
+function pickGender(el, cur){
+  const v = cur === el.dataset.v ? '' : el.dataset.v;
+  el.parentNode.querySelectorAll('button').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); });
+  haptic();
+  return v;
+}
+function settings(){
+  const s = D.settings;
+  notifyPending = s.notify; genderPending = D.gender || '';
+  sheet('<div class="cap">Настройки</div><h1 class="step-h">Ты</h1>' +
+    '<label class="cap" for="sn" style="display:block;margin-top:14px">Имя</label><input class="field" id="sn" maxlength="30" autocomplete="given-name" value="' + esc(D.name || '') + '">' +
+    '<p class="step-p" style="font-size:13.5px;margin-top:10px">Как к тебе обращаться. Можно не выбирать.</p>' + genderPick(genderPending, 'setG') +
+    '<h1 class="step-h" style="margin-top:28px">Ритм</h1>' +
+    '<div class="set-row" style="margin-top:14px"><div><label class="cap">Утро</label><input class="field" id="sm" type="time" value="'+esc(s.morning)+'"></div>' +
+    '<div><label class="cap">Вечер</label><input class="field" id="se" type="time" value="'+esc(s.evening)+'"></div></div>' +
+    '<button class="opt'+(s.notify?' sel':'')+'" style="width:100%;margin-top:16px" data-a="toggleNotify"><small>Уведомления</small>' + notifyText(s.notify) + '</button>' +
+    '<h1 class="step-h" style="margin-top:28px">ИИ</h1>' +
+    '<p class="step-p">' + (hasAI() ? 'Подключён. Письма, обещания и разборы пишет ИИ.' : 'Без ключа письма собираются из твоих же слов. С ключом их пишет ИИ: каждый раз по-новому и по твоим реальным делам.') + '</p>' +
+    '<input class="field" id="sk" inputmode="text" placeholder="' + (hasAI() ? 'Новый ключ (если нужно заменить)' : 'Вставь API-ключ Claude: sk-ant-…') + '" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+    '<p class="step-p" style="font-size:13.5px;margin-top:8px">Ключ хранится только на этом телефоне. Создаётся на platform.claude.com → API Keys. Оплата по факту, обычно меньше 1–2 $ в месяц.</p>' +
+    (hasAI() ? '<button class="link" data-a="dropKey">Отключить ИИ</button>' : '') +
+    (window.OTA ? OTA.html() : '') +
+    '<button class="btn" data-a="saveSettings">Сохранить</button>');
+  window.OTA && OTA.mount($('#sbox'));
+}
+async function saveSettings(){
+  const nm = ($('#sn') && $('#sn').value.trim()) || '';
+  if (!nm){ toast('Напиши, как тебя зовут'); return; }
+  D.name = nm.slice(0, 30);
+  if (genderPending != null) D.gender = genderPending;
+  D.settings.morning = $('#sm').value || '08:00';
+  D.settings.evening = $('#se').value || '21:30';
+  const k = $('#sk').value.trim();
+  if (k){
+    if (!/^sk-ant-/.test(k)) { toast('Ключ должен начинаться с sk-ant-'); return; }
+    const r = await call('setKey', {key:k}); window.__HASKEY = !!r.has;
+    toast('Проверяю ключ…');
+    const t = await ask('Отвечай одним словом.', 'Скажи «работает».', 1000, 'low');
+    if (!t){ await call('setKey', {key:''}); window.__HASKEY = false; }
+    toast(t ? 'ИИ подключён' : 'Ключ не сработал, проверь его');
+  }
+  if (notifyPending != null) D.settings.notify = notifyPending;
+  notifyPending = null;
+  save(); closeSheet(); render();
+}
+
+/* ---------- первый запуск ---------- */
+let ob = {};
+function dots(i, n){ return '<div class="dots">' + [...Array(n)].map((_,j) => '<i class="'+(j<=i?'on':'')+'"></i>').join('') + '</div>'; }
+function onboarding(step){
+  const N = 6;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on'));
+  if (step === 0){
+    over(dots(0,N) + '<h1 class="step-h">Привет. Как тебя зовут?</h1>' +
+      '<p class="step-p">Так будут подписаны твои письма из будущего.</p>' +
+      '<input class="field" id="obn" maxlength="30" placeholder="Имя" autocomplete="given-name" value="' + esc(D.name || '') + '">' +
+      '<p class="step-p" style="font-size:13.5px;margin-top:18px">Как к тебе обращаться? Можно не выбирать.</p>' + genderPick(D.gender, 'obG') +
+      '<button class="btn" data-a="ob" data-s="1">Дальше</button>');
+  } else if (step === 1){
+    over(dots(1,N) + '<div class="kick">' + esc(nameOf()) + ', каждое утро<br><em>письмо</em> от тебя через год</div>' +
+      '<p class="step-p" style="margin-top:16px">Фильм твоей мечты, одно обещание в день и счёт, который только растёт. Настройка займёт 5 минут, всё можно поменять потом.</p>' +
+      '<button class="btn" data-a="ob" data-s="2">Начать</button>');
+  } else if (step === 2){
+    over(dots(2,N) + '<h1 class="step-h">Опиши жизнь через год, как будто она уже наступила</h1>' +
+      '<p class="step-p">Настоящее время, конкретно: где живёшь, чем занимаешься, сколько зарабатываешь, кто рядом, как ты себя чувствуешь.</p>' +
+      '<textarea class="field" id="obd" placeholder="Я просыпаюсь в… Мой день начинается с… Я зарабатываю… Рядом со мной…">' + esc(D.dream || '') + '</textarea>' +
+      (D.dreamHint ? '<p class="step-p" style="font-size:13.5px;margin-top:8px">' + esc(D.dreamHint) + '</p>' : '') +
+      '<button class="btn" data-a="ob" data-s="3">Дальше</button>');
+  } else if (step === 3){
+    if (!D.film.length && !ob.filmInit){
+      ob.filmInit = true;
+      D.film = sentences(D.dream).slice(0,6).map(t => ({id:uid('f'), img:'', imgs:[], act:'future', text:t, voice:'', dur:0}));
+      save();
+    }
+    over(dots(3,N) + '<h1 class="step-h">Фильм мечты</h1><p class="step-p">К каждой фразе добавь до 4 фото из галереи и скажи её своим голосом. Сейчас хватит пары кадров, остальное добавишь во вкладке «Мечта».</p>' +
+      '<div id="obf">' + Film.editorHTML(D, {compact:true}) + '</div>' +
+      '<button class="btn" data-a="ob" data-s="4">Дальше</button>');
+    hydrate($('#over'));
+  } else if (step === 4){
+    over(dots(4,N) + '<h1 class="step-h">Цель на 30 дней</h1><p class="step-p">Через 30 дней приложение покажет: ' + g('что ты обещал и что сделал на самом деле', 'что ты обещала и что сделала на самом деле', 'какое было обещание и что сделано на самом деле') + '.</p>' +
+      '<input class="field" id="obm" maxlength="120" placeholder="Через 30 дней я…" value="' + esc(D.month.promise||'') + '">' +
+      '<h1 class="step-h" style="margin-top:30px;font-size:22px">Награды для случайного бонуса</h1><p class="step-p">Иногда после «' + keptWord() + '» выпадает одна из них. Через запятую.</p>' +
+      '<input class="field" id="obr" value="' + esc(D.rewards.join(', ')) + '">' +
+      '<button class="btn" data-a="ob" data-s="5">Дальше</button>');
+  } else if (step === 5){
+    over(dots(5,N) + '<h1 class="step-h">Время</h1><p class="step-p">Утром придёт письмо, вечером короткое «' + keptAsk() + '». Больше ничего.</p>' +
+      '<div class="set-row" style="margin-top:18px"><div><label class="cap">Утро</label><input class="field" id="obt1" type="time" value="'+esc(D.settings.morning)+'"></div>' +
+      '<div><label class="cap">Вечер</label><input class="field" id="obt2" type="time" value="'+esc(D.settings.evening)+'"></div></div>' +
+      '<p class="step-p" style="margin-top:22px">Босса недели (дело, которое ты откладываешь) назначишь на главном экране, ИИ подключишь в настройках.</p>' +
+      '<button class="btn" data-a="ob" data-s="6">Готово</button>');
+  }
+}
+function obSave(next){
+  if ($('#obn')){
+    const nm = $('#obn').value.trim();
+    if (!nm){ toast('Напиши, как тебя зовут'); return; }
+    D.name = nm.slice(0, 30);
+  }
+  if ($('#obd')) D.dream = $('#obd').value.trim();
+  if ($('#obm')) D.month.promise = $('#obm').value.trim();
+  if ($('#obr')) D.rewards = $('#obr').value.split(',').map(s => s.trim()).filter(Boolean).slice(0,12);
+  if ($('#obt1')) { D.settings.morning = $('#obt1').value || '08:00'; D.settings.evening = $('#obt2').value || '21:30'; }
+  if (next === 3 && !D.dream){ toast('Напиши хотя бы пару предложений'); return; }
+  save();
+  if (next >= 6){ D.onb = true; D.start = D.start || today(); D.month.start = today(); save(); closeOver(); tab = 'today'; render(); return; }
+  onboarding(next);
+}
+
+/* ---------- действия ---------- */
+const act = {
+  tab: el => { tab = el.dataset.v; haptic(); render(); view.scrollTop = 0; },
+  settings, closeSheet, closeOver,
+  morning: () => morning(),
+  quickPromise: () => choosePromise(),
+  choosePromise: () => choosePromise(),
+  pickOpt: el => { chosen = +el.dataset.i; document.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === el)); const own = $('#own'); if (own) own.value = ''; haptic(); },
+  setPromise, notKept, undoKept, proofPhoto, proofVoice,
+  /* у кнопки-удержания клик не засчитывает (только удержание); с клавиатуры (detail 0) — можно */
+  kept: (el, e) => { if (el && el.classList && el.classList.contains('hold') && !(e && e.detail === 0)) return; kept(); },
+  proofSkip: () => { day().proofSkip = true; save(); render(); },
+  readLetter: () => showLetter(false),
+  play: el => { playAllTok++; playVoice(el.dataset.f); },
+  recToggle, newBoss, saveBoss, bossHit, saveHit, bossWon, bossLost,
+  newBossAfter: () => { closeSheet(); newBoss(); },
+  filmNext: () => window.__filmNext && window.__filmNext(),
+  filmSkip: () => window.__filmSkip && window.__filmSkip(),
+  filmOnly: async () => { if (!filmFrames().length) { toast('Добавь в кадр фразу или картинку'); return; } await playFilm(); closeOver(); },
+  editDream: () => editText('Жизнь через год', 'Настоящее время, конкретно.', D.dream, v => { D.dream = v; }, true),
+  editMonth: () => editText('Цель на 30 дней', '', D.month.promise, v => { D.month.promise = v; }, false, 'Через 30 дней я…'),
+  editRewards: () => editText('Награды', 'Через запятую.', D.rewards.join(', '), v => { D.rewards = v.split(',').map(s => s.trim()).filter(Boolean).slice(0,12); }),
+  saveText: () => window.__saveText && window.__saveText(),
+  frameAdd: () => { D.film.push({id:uid('f'), img:'', text:'', voice:'', dur:0}); save(); refreshFilmEditor(); act.frameText({dataset:{i:D.film.length-1}}); },
+  frameImg: async el => { const i = +el.dataset.i; const n = await pickPhoto(); if (!n) return; if (D.film[i].img) post({type:'delFile', name:D.film[i].img}); D.film[i].img = n; save(); refreshFilmEditor(); },
+  frameText: el => { const i = +el.dataset.i; editText('Фраза кадра', 'В настоящем времени: «Я живу…», «У меня…».', D.film[i].text, v => { D.film[i].text = v; }); const f = window.__saveText; window.__saveText = () => { f(); refreshFilmEditor(); }; },
+  frameVoice: el => frameVoice(+el.dataset.i),
+  frameUp: el => { const i = +el.dataset.i; const f = D.film.splice(i,1)[0]; D.film.splice(i-1,0,f); save(); refreshFilmEditor(); },
+  frameDel: el => { const i = +el.dataset.i; const f = D.film.splice(i,1)[0]; if (f.img) post({type:'delFile', name:f.img}); if (f.voice) post({type:'delFile', name:f.voice}); save(); refreshFilmEditor(); },
+  playAll, review, shareWeek: () => { if (NATIVE) post({type:'share', text:weekText()}); else { console.log(weekText()); toast('Отчёт готов к отправке'); } },
+  monthReport, newMonth,
+  toggleNotify: el => { notifyPending = !(notifyPending == null ? D.settings.notify : notifyPending); el.classList.toggle('sel', notifyPending); el.innerHTML = '<small>Уведомления</small>' + notifyText(notifyPending); },
+  setG: el => { genderPending = pickGender(el, genderPending); },
+  obG: el => { D.gender = pickGender(el, D.gender); },
+  dropKey: async () => { await call('setKey', {key:''}); window.__HASKEY = false; toast('ИИ отключён'); closeSheet(); render(); },
+  saveSettings,
+  ob: el => obSave(+el.dataset.s),
+};
+function refreshFilmEditor(){ if (!$('#over').hidden && $('#obf')) { onboarding(3); } else render(); }
+if (window.Film){
+  Film.init({D, save, refresh: refreshFilmEditor, pickPhoto, recSheet, fileUrl, playVoice, stopVoice, toast, uid, haptic, today,
+    editText: (title, sub, value, onSave) => editText(title, sub, value, onSave),
+    delFile: name => post({type:'delFile', name}),
+    ask: (sys, user, max) => ask(sys, user, max), hasAI,
+    audio: A, onWatch: () => act.filmOnly()});
+  Object.assign(act, Film.actions);
+  setTimeout(() => { if (hasAI()) Film.refreshScript(D); }, 4000);   // сюжет готовится заранее, не чаще раза в неделю или после правки кадров
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const f = act[el.dataset.a]; if (!f) return;
+  e.preventDefault(); A.unlock && A.unlock();
+  f(el, e);
+});
+window.__open = what => {
+  if (!D.onb) return;
+  closeSheet();
+  if (!$('#over').hidden) return;
+  tab = 'today'; render();
+  const d = dayIf();
+  if (what === 'morning' && !(d && d.promise)) morning();
+};
+
+/* ---------- старт ---------- */
+if (migratedName) save();   // имя и род из миграции сразу в хранилище
+theme(); setInterval(theme, 60000);
+render();
+post({type:'ready'});
+planNotifications();
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ theme(); if ($('#over').hidden) render(); } });
+})();
