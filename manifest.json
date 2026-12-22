@@ -1,6 +1,6 @@
 {
- "version": 2,
- "built": "2026-12-21T06:43:55+00:00",
+ "version": 3,
+ "built": "2026-12-22T15:20:33+00:00",
  "minNative": 0,
  "files": [
   {
@@ -10,7 +10,7 @@
   },
   {
    "path": "version.json",
-   "sha256": "667bf2cbcfd57752c5f34a8f0725cd3c08ce8c093fc25eda30a869475c4c50d3",
+   "sha256": "15e43b5388c4d5a98396f136c9763a4e7221a4f1a5c0a3798ffe3d1631595d85",
    "size": 15
   },
   {
@@ -75,8 +75,8 @@
   },
   {
    "path": "js/m4.js",
-   "sha256": "d165df0e636458f84391d60d83bc9bd7e872730ed88f6aef7b19677afb50104c",
-   "size": 69709
+   "sha256": "a70822e89580c32e8dde4010b3726bb49f25d7538310a615be88dc78d6e16756",
+   "size": 69763
   },
   {
    "path": "js/ota.js",
