@@ -225,6 +225,7 @@ function theme(){
   b.style.setProperty('--sun-x', (58 + 32*t).toFixed(1) + '%');
   b.style.setProperty('--sun-lift', (dark ? 46 + 24*arc : 4 + 76*arc).toFixed(0) + 'px');
   b.style.setProperty('--sun-y', (24 - 10*arc).toFixed(1) + '%');
+  if (window.Sky) Sky.setPhase(ph);
   post({type:'theme', dark:true});
 }
 /* фото мечты проступает в небе: каждый день другое */
@@ -259,13 +260,14 @@ const HILLS = '<svg class="hills" viewBox="0 0 400 74" preserveAspectRatio="none
 const GEAR = '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>';
 const PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg>';
 const hero = (inner) => '<header class="hero">' + inner + '</header>';
-const land = (inner, noSun) => '<section class="land">' + (noSun ? '' : '<div class="sunbox" aria-hidden="true"><i class="sun2"></i></div>') + HILLS + inner + '</section>';
+const land = (inner, noSun) => '<section class="land">' + (noSun ? '' : '<div class="sunbox" aria-hidden="true"><i class="sun2"></i>' + (tab === 'today' && window.Sky ? Sky.far() : '') + '</div>') + HILLS + inner + '</section>';
 
 function render(){
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tab));
   if (!D.onb) { if ($('#over').hidden) onboarding(0); return; }
   view.innerHTML = '<div class="v-in">' + (tab === 'today' ? vToday() : tab === 'dream' ? vDream() : vPath()) + '</div>';
   hydrate(view);
+  if (window.Sky) Sky.live(tab === 'today');
   // фото в небе отключено: небо чистое
 }
 
@@ -511,6 +513,7 @@ function keptBurst(el){
   const r = el ? (el.querySelector('.knob') || el).getBoundingClientRect() : {left:innerWidth/2, top:innerHeight/2, width:0, height:0};
   const x = r.left + r.width/2, y = r.top + r.height/2;
   haptic('medium'); A.sfx && A.sfx('stage');
+  if (window.Sky) Sky.celebrate();
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const b = document.createElement('div');
   b.className = 'burst'; b.style.setProperty('--x', x + 'px'); b.style.setProperty('--y', y + 'px');
