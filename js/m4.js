@@ -266,7 +266,7 @@ function render(){
   if (!D.onb) { if ($('#over').hidden) onboarding(0); return; }
   view.innerHTML = '<div class="v-in">' + (tab === 'today' ? vToday() : tab === 'dream' ? vDream() : vPath()) + '</div>';
   hydrate(view);
-  skyPhoto();
+  // фото в небе отключено: небо чистое
 }
 
 /* ---------- Сегодня ---------- */
