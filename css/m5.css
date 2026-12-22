@@ -54,20 +54,73 @@ body.over:has(#over .kick) #sky .orb{opacity:1}
 @keyframes breathe{50%{transform:scale(1.04)}}
 body.ph-night #sky .orb{width:58px;height:58px;margin:-29px 0 0 -29px;background:radial-gradient(circle at 62% 40%,transparent 0 44%,#F2EADB 45%);
   box-shadow:none;filter:drop-shadow(0 0 18px rgba(242,234,219,.25))}
-#sky .stars{position:absolute;inset:0;opacity:0;transition:opacity 1.2s;
-  background-image:radial-gradient(1.2px 1.2px at 12% 18%,#fff 98%,transparent),radial-gradient(1px 1px at 27% 8%,#fff 98%,transparent),
-  radial-gradient(1.4px 1.4px at 44% 22%,#fff 98%,transparent),radial-gradient(1px 1px at 63% 12%,#fff 98%,transparent),
-  radial-gradient(1.2px 1.2px at 78% 26%,#fff 98%,transparent),radial-gradient(1px 1px at 88% 9%,#fff 98%,transparent),
-  radial-gradient(1px 1px at 8% 38%,#fff 98%,transparent),radial-gradient(1.3px 1.3px at 35% 40%,#fff 98%,transparent),
-  radial-gradient(1px 1px at 56% 34%,#fff 98%,transparent),radial-gradient(1px 1px at 93% 41%,#fff 98%,transparent),
-  radial-gradient(1px 1px at 20% 52%,#fff 98%,transparent),radial-gradient(1px 1px at 70% 48%,#fff 98%,transparent)}
-body.ph-night #sky .stars{opacity:.8;animation:tw 5s ease-in-out infinite alternate}
-body.ph-dawn #sky .stars{opacity:.25}
-@keyframes tw{to{opacity:.5}}
 #sky .ph{position:absolute;inset:0;background-size:cover;background-position:center 35%;opacity:0;mix-blend-mode:soft-light;transition:opacity 1.4s;
   -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 30%,#000 60%,transparent 92%);mask-image:linear-gradient(180deg,transparent 0,#000 30%,#000 60%,transparent 92%)}
 #sky .ph.on{opacity:.55}
 body.ph-night #sky .ph.on{opacity:.32;mix-blend-mode:luminosity}
+
+/* живое небо (js/sky.js): облака, птицы, звёзды, огни города. Только transform/opacity */
+body.ph-dawn{--cl-lt:#A9849D; --cl-sh:#F3B9A2; --bird:#34466A; --city:color-mix(in srgb,var(--hill1) 50%,var(--hill2)); --win:#FFD9A0; --fog:rgba(255,232,220,.62)}
+body.ph-day{--cl-lt:#FFFFFF; --cl-sh:#C7DDF0; --bird:#1F4258; --city:color-mix(in srgb,var(--hill1) 72%,var(--sky3)); --win:#FFE3A0}
+body.ph-dusk{--cl-lt:#FFC99A; --cl-sh:#E4876F; --bird:#3A1F27; --city:color-mix(in srgb,var(--hill1) 40%,var(--hill2)); --win:#FFD27A}
+body.ph-night{--cl-lt:#1B2F4E; --cl-sh:#142540; --bird:#0B1424; --city:color-mix(in srgb,var(--hill1) 55%,var(--hill2)); --win:#FFC967}
+#sky .live{position:absolute;inset:0;overflow:hidden}
+/* днём под мелким белым текстом может проплыть белое облако: даём тексту плотную тень */
+body.ph-day .date,body.ph-day .score .lbl,body.ph-day .tally .t{text-shadow:0 1px 2px rgba(16,58,98,.4),0 1px 12px rgba(16,58,98,.3)}
+#sky .cl{position:absolute;left:0;animation:skyDrift 100s linear infinite;will-change:transform}
+#sky .cl svg{display:block;width:100%;height:100%;overflow:visible}
+#sky .cl .lt{fill:var(--cl-lt)}
+#sky .cl .sh{fill:var(--cl-sh)}
+#sky .cl.far{opacity:.55}
+#sky .cl.mid{opacity:.78}
+#sky .cl.near{opacity:.92}
+#sky .cl.ci{opacity:.85}
+@keyframes skyDrift{from{transform:translate3d(-100%,0,0)}to{transform:translate3d(100vw,0,0)}}
+#sky .st{position:absolute;inset:0;animation:tw1 3.7s ease-in-out infinite alternate}
+#sky .st.s1{opacity:.45}
+#sky .st.s2{opacity:.7;animation-name:tw2;animation-duration:5.3s;animation-delay:-2s}
+#sky .st.s3{animation-name:tw3;animation-duration:7.1s;animation-delay:-4s}
+#sky .st.fade{animation:none;opacity:.35;-webkit-mask-image:linear-gradient(180deg,#000,transparent 45%);mask-image:linear-gradient(180deg,#000,transparent 45%)}
+@keyframes tw1{from{opacity:.6}to{opacity:.18}}
+@keyframes tw2{from{opacity:.85}to{opacity:.4}}
+@keyframes tw3{from{opacity:1}to{opacity:.6}}
+#sky .bs{position:absolute;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:#FFF6E4;animation:tw4 4s ease-in-out infinite}
+@keyframes tw4{0%,100%{opacity:1;transform:scale(1)}45%{opacity:.35;transform:scale(.6)}}
+#sky .meteor{position:absolute;width:96px;height:1.5px;margin-left:-96px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,250,240,.95));
+  transform-origin:100% 50%;opacity:0;animation:met .95s cubic-bezier(.3,.1,.6,1) forwards}
+@keyframes met{0%{opacity:0;transform:rotate(24deg) translateX(0)}12%{opacity:1}100%{opacity:0;transform:rotate(24deg) translateX(240px)}}
+#sky .meteor.comet{width:230px;height:2.4px;margin-left:-230px;animation:comet 2s cubic-bezier(.25,.1,.5,1) forwards}
+#sky .meteor.comet::after{content:"";position:absolute;right:-2px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#FFFBF2}
+@keyframes comet{0%{opacity:0;transform:rotate(18deg) translateX(0)}8%{opacity:1}80%{opacity:1}100%{opacity:0;transform:rotate(18deg) translateX(calc(100vw + 300px))}}
+#sky .flock{position:absolute;left:0;width:0;height:0;will-change:transform}
+#sky .flock.fly{animation:fly 19s linear forwards}
+#sky .flock.home{animation:home 17s linear forwards}
+#sky .flock.rise{animation:rise 3.4s cubic-bezier(.35,.05,.55,1) forwards}
+#sky .flock.rise.r2{animation-name:rise2;animation-duration:3.8s}
+@keyframes fly{from{transform:translate3d(-90px,0,0)}to{transform:translate3d(calc(100vw + 90px),-36px,0)}}
+@keyframes home{from{transform:translate3d(calc(100vw + 80px),0,0) scale(1)}to{transform:translate3d(-30px,70px,0) scale(.7)}}
+@keyframes rise{from{transform:translate3d(48vw,80px,0) scale(1.9)}to{transform:translate3d(100vw,-220px,0) scale(.6);opacity:.3}}
+@keyframes rise2{from{transform:translate3d(26vw,60px,0) scale(1.5)}to{transform:translate3d(70vw,-230px,0) scale(.5);opacity:.3}}
+#sky .bd{position:absolute;width:calc(17px*var(--s));height:calc(8.5px*var(--s));color:var(--bird)}
+#sky .bd svg{display:block;width:100%;height:100%;overflow:visible;transform-origin:50% 75%;animation:flap .5s ease-in-out infinite alternate}
+@keyframes flap{to{transform:scaleY(-.5)}}
+/* дальний план: город за первым холмом, туман */
+.land .far{position:absolute;left:0;bottom:0;width:100%;height:100px;display:block}
+.land .far .bld{fill:var(--city);transition:fill .8s}
+.land .far .win rect{fill:var(--win);opacity:0}
+.land .far .win .on{opacity:.95}
+.land .far .win .up{animation:lit 1.2s ease forwards}
+.land .far .win .bl{animation:blink 13s linear infinite}
+@keyframes lit{40%{opacity:.4}55%{opacity:.15}to{opacity:.95}}
+@keyframes blink{0%,62%{opacity:.95}64%,90%{opacity:0}92%,100%{opacity:.95}}
+.land .fog{position:absolute;left:0;bottom:20px;width:200%;height:46px;background-repeat:repeat-x;background-size:50% 100%;
+  background-image:radial-gradient(28% 46% at 18% 62%,var(--fog),transparent),radial-gradient(34% 40% at 58% 70%,var(--fog),transparent),radial-gradient(22% 36% at 88% 56%,var(--fog),transparent);
+  animation:fog 70s linear infinite;will-change:transform}
+.land .fog.f2{bottom:38px;height:34px;opacity:.7;animation-duration:110s;animation-direction:reverse;background-position:30% 0}
+@keyframes fog{to{transform:translate3d(-50%,0,0)}}
+/* в фоне и не на главной: стоп. reduce-motion: стоп-кадр (отрицательные задержки дают разные позиции) */
+.sky-pause #sky *,.sky-pause .land .far *,.sky-pause .land .fog,
+.sky-still #sky *,.sky-still .land .far *,.sky-still .land .fog{animation-play-state:paused!important}
 
 /* ---------- основной вид ---------- */
 #view{position:fixed;inset:0;z-index:2;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
@@ -417,6 +470,7 @@ body.over #view{visibility:hidden}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .burst .rays,.burst .s,.burst .ring{display:none}
+  #sky .cl,#sky .st,#sky .bs,.land .fog,.land .far .win rect{animation:none!important}
 }
 
 /* если–то план (коуч) */
