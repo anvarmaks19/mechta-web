@@ -1,0 +1,122 @@
+/* Живой фильм месяца: движение внутри нарисованных сцен (js/live.js). Анимируются только transform и opacity */
+.lv-svg{display:block;width:100%;height:100%}
+.lv-svg g{transform-origin:0 0}
+.lv-j{animation:lvJ 1s ease-in-out infinite alternate}
+@keyframes lvJ{from{transform:rotate(var(--a))}to{transform:rotate(var(--b))}}
+.lv-breathe{animation:lvBr 2s ease-in-out infinite alternate}
+@keyframes lvBr{to{transform:translateY(1.6px)}}
+.lv-step{animation:lvSt 1s ease-in-out infinite alternate}
+@keyframes lvSt{0%,100%{transform:translateY(3px)}50%{transform:translateY(-3px)}}
+.lv-hop{animation:lvHop 1s cubic-bezier(.3,0,.4,1) infinite alternate}
+@keyframes lvHop{to{transform:translateY(-22px)}}
+.lv-nod{animation:lvNod 3.2s ease-in-out infinite alternate}
+@keyframes lvNod{from{transform:rotate(-3deg)}to{transform:rotate(4deg)}}
+.lv-sway,.lv-d-sway{animation:lvSway 3.4s ease-in-out infinite alternate}
+@keyframes lvSway{from{transform:rotate(-2.4deg)}to{transform:rotate(2.4deg)}}
+.lv-bob,.lv-d-bob{animation:lvBob 2.6s ease-in-out infinite alternate}
+@keyframes lvBob{to{transform:translateY(-9px)}}
+.lv-spin{animation:lvSpin 1.6s linear infinite}
+.lv-spin.slow{animation-duration:9s}
+@keyframes lvSpin{to{transform:rotate(360deg)}}
+.lv-svg .lv-d-spin{transform-box:fill-box;transform-origin:center;animation:lvSpin 7s linear infinite}
+.lv-d-pulse{animation:lvPulse 1.5s ease-in-out infinite alternate}
+@keyframes lvPulse{to{transform:scale(1.07)}}
+.lv-d-drift{animation:lvDrift 5s ease-in-out infinite alternate}
+@keyframes lvDrift{from{transform:translate(-16px,4px)}to{transform:translate(16px,-10px)}}
+.lv-flick{animation:lvFl 2.8s ease-in-out infinite alternate}
+@keyframes lvFl{from{opacity:.78}to{opacity:1}}
+.lv-win{animation:lvWin 5s steps(1) infinite}
+@keyframes lvWin{0%,70%{opacity:1}80%,100%{opacity:.25}}
+.lv-star{animation:lvStar 2.2s ease-in-out infinite alternate}
+@keyframes lvStar{from{opacity:.25}to{opacity:1}}
+.lv-smoke{animation:lvSmoke 3.4s ease-out infinite}
+@keyframes lvSmoke{from{transform:translateY(0);opacity:.9}to{transform:translate(14px,-46px);opacity:0}}
+.lv-steam{animation:lvSteam 2.4s ease-in-out infinite}
+@keyframes lvSteam{0%{transform:translateY(5px);opacity:0}40%{opacity:1}100%{transform:translateY(-10px);opacity:0}}
+.lv-bounce{animation:lvBounce 1.44s linear infinite}
+@keyframes lvBounce{0%{transform:translate(20px,0);animation-timing-function:ease-out}25%{transform:translate(-20px,-130px);animation-timing-function:ease-in}50%{transform:translate(-105px,-112px);animation-timing-function:ease-out}75%{transform:translate(-30px,-190px);animation-timing-function:ease-in}100%{transform:translate(20px,0)}}
+.lv-grow{animation:lvGrow .9s cubic-bezier(.3,1.5,.45,1) both}
+@keyframes lvGrow{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.lv-draw path{stroke-dasharray:100;animation:lvDraw 3.6s ease-in-out infinite alternate}
+@keyframes lvDraw{0%{stroke-dashoffset:100}60%,100%{stroke-dashoffset:0}}
+.lv-tail{animation:lvSway .5s ease-in-out infinite alternate}
+.lv-flag{animation:lvFlag 1.5s ease-in-out infinite alternate}
+@keyframes lvFlag{from{transform:skewY(-2deg)}to{transform:skewY(3deg)}}
+.lv-wobble{animation:lvWob 1.8s ease-in-out infinite alternate}
+@keyframes lvWob{from{transform:scale(1,1)}to{transform:scale(1.03,.96)}}
+.lv-fall{animation:lvFall 3.2s cubic-bezier(.5,0,.8,.4) both}
+@keyframes lvFall{0%,22%{transform:none}30%{transform:rotate(-7deg)}38%{transform:rotate(5deg)}46%{transform:none}78%,100%{transform:translate(20px,8px) rotate(84deg)}}
+.lv-cloud{animation:lvCloud 50s linear infinite}
+@keyframes lvCloud{from{transform:translateX(-190px)}to{transform:translateX(430px)}}
+.lv-wave{animation:lvWave 2.6s ease-in-out infinite alternate}
+@keyframes lvWave{to{transform:translate(20px,4px)}}
+.lv-pass{animation:lvPass 7s linear infinite}
+@keyframes lvPass{to{transform:translateX(-390px)}}
+.lv-road{animation:lvRoad 1.5s linear infinite}
+@keyframes lvRoad{to{transform:translateX(-90px)}}
+.lv-rain{animation:lvRain 1.1s linear infinite}
+@keyframes lvRain{to{transform:translate(-26px,var(--h))}}
+.lv-snow{animation:lvSnow 6s linear infinite}
+@keyframes lvSnow{50%{transform:translate(16px,calc(var(--h)*.5))}100%{transform:translate(-6px,var(--h))}}
+.lv-gust{animation:lvGust 3.6s ease-in-out infinite}
+@keyframes lvGust{from{transform:translateX(-180px);opacity:0}40%{opacity:1}to{transform:translateX(420px);opacity:0}}
+.lv-lit{opacity:0;animation:lvLit .35s ease-out forwards}
+@keyframes lvLit{to{opacity:1}}
+
+/* карточки */
+.lv-card{padding:0!important;overflow:hidden}
+.lv-card h2{margin:16px 18px 0}
+.lv-card p{margin:6px 18px 18px}
+.lv-prev{position:relative;display:block;width:100%;aspect-ratio:390/290;overflow:hidden}
+.lv-play{position:absolute;right:16px;bottom:16px;width:56px;height:56px;border-radius:50%;background:var(--sun);display:grid;place-items:center}
+.lv-play svg{width:22px;height:22px;fill:var(--sun-ink);margin-left:3px}
+.lv-today{aspect-ratio:390/290;border-radius:18px;overflow:hidden;margin-top:14px}
+.lv-new{animation:lvNew .7s ease-out}
+@keyframes lvNew{from{opacity:0}to{opacity:1}}
+
+/* показ */
+#over:has(.lv){padding:0;overflow:hidden}
+.lv{position:absolute;inset:0;background:#0A111D;color:#FBF3E4;overflow:hidden}
+.lv-stage,.lv-sc{position:absolute;inset:0;overflow:hidden}
+.lv-sc{animation:lvIn .7s ease-out both}
+@keyframes lvIn{from{opacity:0}to{opacity:1}}
+.lv-sc>.lv-svg{animation:lvCam var(--dur,6s) linear both}
+.lv-sc.lv-r>.lv-svg{animation-name:lvCam2}
+@keyframes lvCam{from{transform:scale(1.02)}to{transform:scale(1.1) translateY(-1%)}}
+@keyframes lvCam2{from{transform:scale(1.1) translateX(1.6%)}to{transform:scale(1.04) translateX(-1.2%)}}
+.lv-sc::after{content:"";position:absolute;left:0;right:0;bottom:0;height:44%;background:linear-gradient(transparent,rgba(8,13,24,.82) 62%)}
+.lv-cap{position:absolute;left:24px;right:24px;bottom:calc(var(--sb) + 40px);z-index:2;animation:lvUp .8s .35s var(--out) both}
+.lv-cap small,.lv-tt small{display:block;font-size:14px;font-weight:600;opacity:.75;margin-bottom:8px}
+.lv-cap p{font-family:var(--display);font-weight:700;font-size:24px;line-height:1.25;text-wrap:balance}
+.lv-cap p.long{font-family:var(--sans);font-size:19px;font-weight:600;line-height:1.4}
+@keyframes lvUp{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
+.lv-tt{position:absolute;left:24px;right:24px;top:calc(var(--st) + 84px);z-index:2;animation:lvUp 1s .3s var(--out) both}
+.lv-tt h1{font-family:var(--display);font-weight:800;font-size:36px;line-height:1.1;text-wrap:balance;overflow-wrap:break-word}
+.lv-tt h1.s{font-size:27px;line-height:1.22}
+.lv-tt p{font-size:18px;line-height:1.4;font-weight:500;margin-top:14px;max-width:30ch}
+.lv-tt h1,.lv-tt p,.lv-tt small{text-shadow:0 1px 14px rgba(8,13,24,.45)}
+.lv-end{top:auto;bottom:calc(var(--sb) + 36px)}
+.lv-pic{position:absolute;z-index:2;right:22px;top:calc(var(--st) + 76px);width:46%;background:#FBF3E4;padding:8px 8px 26px;box-shadow:0 10px 24px rgba(8,13,24,.4);transform:rotate(3.5deg);animation:lvPic .8s 1s var(--spring) both}
+.lv-pic img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+@keyframes lvPic{from{transform:translateY(-60px) rotate(-6deg);opacity:0}to{transform:rotate(3.5deg);opacity:1}}
+.lv-prog{position:absolute;z-index:3;left:16px;right:16px;top:calc(var(--st) + 14px);display:flex;gap:4px}
+.lv-prog i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+.lv-prog b{display:block;height:100%;background:#fff;transform:scaleX(0);transform-origin:left}
+.lv-prog .done b{transform:none}
+.lv-prog .cur b{animation:lvBar var(--dur) linear both}
+@keyframes lvBar{to{transform:none}}
+.lv-x{position:absolute;z-index:4;right:12px;top:calc(var(--st) + 26px);width:44px;height:44px;display:grid;place-items:center}
+.lv-x svg{width:20px;height:20px;stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round}
+.lv-wait{position:absolute;inset:0;display:grid;place-content:center;gap:16px;text-align:center;font-weight:600}
+.lv-wait i{display:block;width:150px;height:3px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden;margin:auto}
+.lv-wait b{display:block;width:50%;height:100%;background:var(--sun);animation:lvWait 1.3s ease-in-out infinite alternate}
+@keyframes lvWait{from{transform:translateX(-20%)}to{transform:translateX(120%)}}
+.lv-on .lv-wait{display:none}
+@media (prefers-reduced-motion:reduce){.lv-svg *,.lv-sc>.lv-svg{animation:none!important}.lv-lit{opacity:1}.lv-j{transform:rotate(var(--a))}.lv-rain,.lv-snow{display:none}}
+
+/* кадр фильма мечты без фото */
+.fm-art{position:absolute;inset:0}
+/* возвращение */
+.back{display:flex;flex-direction:column;min-height:100%}
+.back-pic{aspect-ratio:390/290;max-height:38vh;border-radius:24px;overflow:hidden;margin-bottom:24px}
+.back-do{font-family:var(--display);font-weight:700;font-size:21px;line-height:1.35;margin:22px 0 4px;padding:20px;border-radius:18px;background:var(--slab-hi);text-wrap:balance}
