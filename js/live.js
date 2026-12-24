@@ -495,5 +495,5 @@ async function watch(m, box){
   });
 }
 function init(h){ H = h; return window.Live; }
-window.Live = {init, svg, clean, offline, ensureDay, drawMissing, monthKeys, monthDays, monthCard, dayScene, watch, stop, scenePrompt, parseScenes, cityFinale, bossScene, isKept, PLACES, POSES, PROPS, HOLD, _script:script};
+window.Live = {init, person, svg, clean, offline, ensureDay, drawMissing, monthKeys, monthDays, monthCard, dayScene, watch, stop, scenePrompt, parseScenes, cityFinale, bossScene, isKept, PLACES, POSES, PROPS, HOLD, _script:script};
 })();
