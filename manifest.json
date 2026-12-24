@@ -1,67 +1,67 @@
 {
- "version": 5,
- "built": "2026-12-24T16:46:20+00:00",
+ "version": 6,
+ "built": "2026-12-24T17:19:47+00:00",
  "minNative": 0,
  "files": [
   {
    "path": "index.html",
-   "sha256": "ac0d3f92f0662f6b56fb9414cdd0ee59550e8241cf87f2d9f54d14dc47281098",
-   "size": 1817
+   "sha256": "264e4e9de5b1f272a4236ebf4eb64568a183a0d8f7f134cf6377725d1b3befc1",
+   "size": 1845
   },
   {
    "path": "version.json",
-   "sha256": "2d5f4c6206194c2d84e89dfd5d1efb3973bad81f8d6ad900a1d364ce995903ce",
+   "sha256": "0d4c942da36239f98ba7c18e906b8ad2729361428610028240af3a5f0f5e46f2",
    "size": 15
   },
   {
+   "path": "css/app.css",
+   "sha256": "00ab56c7d12c99ed0090896bdf7d4809a4595a9839c7619b351c1e206423fca2",
+   "size": 28903
+  },
+  {
    "path": "css/film.css",
-   "sha256": "5e2732b1de5a749dabdb4c9f70c755de8a7c8cb8399e5b25760fb9fbe705c2a4",
-   "size": 13896
+   "sha256": "7acce0153986aca61c1f4934e588844e18685948b954856ae0bed3f189242412",
+   "size": 13851
   },
   {
    "path": "css/fonts.css",
-   "sha256": "52ed357b66a5cf2ea5de9336906392128b967905a14e1d196f9dbee595a8208f",
-   "size": 1568
+   "sha256": "8e78e6ba4b3e3df35b49ad12b9820ddb226183f0e160ac1c803fa93fe48bd7be",
+   "size": 1310
   },
   {
    "path": "css/live.css",
-   "sha256": "c915894abfec67e6545825e27ecce0d13cb3d09ef7729d6be1fc7661430fccd3",
-   "size": 9097
+   "sha256": "b040172872bfe4bfe3e5f1eb5aa593d9d2ace4775129e9f7728c57855209fa6e",
+   "size": 9115
   },
   {
-   "path": "css/m5.css",
-   "sha256": "bad0008b0127862410bd464fb6baed1733aa0ce4d7f3c131d110cbef92494ecf",
-   "size": 41285
+   "path": "css/world.css",
+   "sha256": "3043b554bea44d53e7cd805a3245beeb09a81c7c4f109c5627bfd14a0b3bb1c7",
+   "size": 9565
   },
   {
-   "path": "fonts/Onest-cyrillic-ext.woff2",
-   "sha256": "2afd08c30068920fd9bc7c60c48f54cfe6a1d2db87198bd02bfaeff5a7a11c77",
-   "size": 8024
+   "path": "fonts/Golos-cyrillic-ext.woff2",
+   "sha256": "70cf502d77aa23c8a573db8853f20a8db705d18414d170f257a9e939113aad47",
+   "size": 17508
   },
   {
-   "path": "fonts/Onest-cyrillic.woff2",
-   "sha256": "ac56092c380d7a7bf682b8add13438bf2ec847bd921063b19bb9d7d8ca8db366",
-   "size": 12256
+   "path": "fonts/Golos-cyrillic.woff2",
+   "sha256": "17d048ca05cb1218af3c0d6dcdf882989e6d1cc5dcb598ea50eaf54850ff7229",
+   "size": 22032
   },
   {
-   "path": "fonts/Onest-latin.woff2",
-   "sha256": "aedfe774e46683dd0fd3209f288ab701b10e7f203faa95408833658677934e07",
-   "size": 26972
+   "path": "fonts/Golos-latin.woff2",
+   "sha256": "9a69d0aa4734c4022224c002a3d944a702e0204972a49d892789f5668b922c2a",
+   "size": 37916
   },
   {
-   "path": "fonts/Unbounded-cyrillic-ext.woff2",
-   "sha256": "4e2b63c2d212995a491668534eea84a5ca4a2996209a5bf51875de8afdd2932d",
-   "size": 1552
+   "path": "fonts/Sofia-cyrillic.woff2",
+   "sha256": "6cbc13afafcec9abf6fb6678a0e3cadfff5bbb80ee69252a9d730f67e12b195e",
+   "size": 25256
   },
   {
-   "path": "fonts/Unbounded-cyrillic.woff2",
-   "sha256": "f6892ffbe9c34a503cdb1ad091fd854c835a43864924d4584ee0614d955b773b",
-   "size": 26448
-  },
-  {
-   "path": "fonts/Unbounded-latin.woff2",
-   "sha256": "fe538c12875fd02fe6ed3a07772095bbd6bfa06930274d5d114f3244500b1070",
-   "size": 42116
+   "path": "fonts/Sofia-latin.woff2",
+   "sha256": "4c0443d7e9bc0849364b498e8a0acbbafbfd21e69c504b145540df43c3828596",
+   "size": 40520
   },
   {
    "path": "js/audio.js",
@@ -80,13 +80,13 @@
   },
   {
    "path": "js/live.js",
-   "sha256": "1137dca07a752290ee7a3e89decd32d78a9ec1a98283b27e2993d9319ec1c3d5",
-   "size": 50943
+   "sha256": "17831b8cd5dbe55f749ffc8d7debb4ef4b9e3cc7f258929a8aa744fde46f2e5c",
+   "size": 50951
   },
   {
    "path": "js/m4.js",
-   "sha256": "cae684f3e1134e94e2864ade6fb4febf7c20ea9ee9b700b5d5dc60b8fec624cc",
-   "size": 77470
+   "sha256": "29f53630c4415d749d3057c72836c9c64b4d850e7e8a9fa825d903307b44a1bb",
+   "size": 81110
   },
   {
    "path": "js/ota.js",
@@ -94,9 +94,9 @@
    "size": 8834
   },
   {
-   "path": "js/sky.js",
-   "sha256": "23ccacd3e8a742c7f1903a60838c6d9fd13137f7d5f8d0ed9ba12a1ba25e8e0d",
-   "size": 11708
+   "path": "js/world.js",
+   "sha256": "4df23996bc5f2a63b72cafb238edc39bd3216ba8b0193a55e188b9089853749a",
+   "size": 22701
   }
  ]
 }
