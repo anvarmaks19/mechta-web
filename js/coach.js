@@ -681,6 +681,26 @@ function proofReplyPrompt(ctx, proofText){
     maxTokens: 1500, effort: 'low'
   };
 }
+/* вечер голосом: по рассказу понять, сдержано ли слово */
+function eveningPrompt(ctx, said){
+  const p = proofReplyPrompt(ctx, said), d = ctx.todayDay || {};
+  p.system += '\n\nСначала пойми из голосового, сдержано ли обещание. Сделано целиком или сделана маленькая версия: "yes". Не сделано, перенесено, сделано совсем другое: "no". Человек не сказал об этом ясно или ещё только собирается: "unclear". Не угадывай в пользу "yes".' +
+    '\nЕсли "no": reply без утешений и упрёков, одно наблюдение из его слов и самый маленький шаг на завтра.' +
+    '\nОтветь только JSON без markdown: {"kept":"yes|no|unclear","reply":"…"}';
+  p.user += (d.mini ? '\nМаленькая версия обещания: ' + Q(d.mini) : '');
+  return p;
+}
+function parseEvening(text, ctx){
+  const j = jsonFrom(text); if (!j || ['yes','no','unclear'].indexOf(j.kept) < 0) return null;
+  return {kept: j.kept, reply: typeof j.reply === 'string' ? parseReply(j.reply, ctx) : ''};
+}
+/* без ИИ: только явные слова, всё сомнительное уходит в вопрос */
+function offlineEvening(said){
+  const t = ' ' + String(said || '').toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9 ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const no = / не (сдела|сдержа|успе|получи|вышл|смог|дошл|дошел|пошел|пошла|позвони|было сил|удалось|хвати)| так и не | забыл| перенес| отложил| завтра сдела| пропусти/.test(t);
+  const yes = / (да|сдела\w*|сделано|сделал|сделала|сдержал|сдержала|готово|получилось|вышло|успел|успела|смог|смогла|закончил|закончила|справился|справилась|выполнил|выполнила|удалось) /.test(t.replace(/ не [а-я]+/g, ' '));
+  return {kept: no === yes ? 'unclear' : yes ? 'yes' : 'no', reply:''};
+}
 function parseReply(text, ctx){
   let t = cleanText(text, ctx).replace(/^["«„]|["»“]$/g, '').replace(/!/g, '.').replace(/\n+/g, ' ').trim();
   if (!t || avoidRe(ctx).test(t) || /молодец|горжусь|так держать/i.test(t)) return '';
@@ -732,6 +752,7 @@ const LETTER_SCHEMA = {
 
 const Coach = {
   GENRES, context, pickGenre, letterPrompt, parseLetter, offlineLetter, offlineOptions, offlineHook,
+  eveningPrompt, parseEvening, offlineEvening,
   proofReplyPrompt, parseReply, offlineProofReply, reviewPrompt, parseReview, jsonFrom, LETTER_SCHEMA,
   genderRule, systemLetter, systemProof, systemReview,
   _sys: {SYSTEM_LETTER: systemLetter({gender:''}), SYSTEM_PROOF: systemProof({gender:''}), SYSTEM_REVIEW: systemReview({gender:''})}

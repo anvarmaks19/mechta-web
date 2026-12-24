@@ -13,6 +13,7 @@ const today = () => dkey(new Date());
 const addDays = (k,n) => { const d = parse(k); d.setDate(d.getDate()+n); return dkey(d); };
 const between = (a,b) => Math.round((parse(b)-parse(a))/864e5);
 const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const MONTHS_N = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 const WD = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
 const WDS = ['вс','пн','вт','ср','чт','пт','сб'];
 const human = k => { const d = parse(k); return d.getDate()+' '+MONTHS[d.getMonth()]; };
@@ -129,11 +130,21 @@ function hydrate(root){
     if (u) el.style.backgroundImage = 'url("'+u+'")';
   });
 }
-function pickPhoto(){
+/* одно фото: имя файла; pickPhotos(n): до n фото за раз, список имён */
+const pickPhoto = () => pickPhotos(1).then(a => a[0] || null);
+function pickPhotos(max){
   return new Promise(res => {
-    const inp = $('#pick'); inp.value = '';
-    inp.onchange = () => {
-      const f = inp.files && inp.files[0]; if (!f) return res(null);
+    const inp = $('#pick'); inp.value = ''; inp.multiple = max > 1;
+    inp.onchange = async () => {
+      const out = [];
+      for (const f of Array.from(inp.files || []).slice(0, max)){ const n = await storePhoto(f); if (n) out.push(n); }
+      res(out);
+    };
+    inp.click();
+  });
+}
+function storePhoto(f){
+  return new Promise(res => {
       const fr = new FileReader();
       fr.onload = () => {
         const img = new Image();
@@ -150,9 +161,8 @@ function pickPhoto(){
         img.onerror = () => res(null);
         img.src = fr.result;
       };
+      fr.onerror = () => res(null);
       fr.readAsDataURL(f);
-    };
-    inp.click();
   });
 }
 let playing = null;
@@ -300,6 +310,7 @@ function vToday(){
       '<button class="hold" data-a="kept" aria-label="' + keptWord() + ': удерживай"><span class="fill"></span><span class="knob"><svg viewBox="0 0 70 70"><circle cx="35" cy="35" r="32"/></svg><b></b></span>' +
       '<span class="lbl">' + keptWord() + '<small>Удерживай, пока не заполнится</small></span>' +
       '<span class="ink" aria-hidden="true"><i></i><span class="lbl">' + keptWord() + '<small>Удерживай, пока не заполнится</small></span></span></button>' +
+      '<button class="btn ghost" data-a="tellDay">Рассказать голосом</button>' +
       '<div class="links"><button class="link" data-a="notKept">Сегодня не вышло</button><button class="link" data-a="quickPromise">Изменить</button></div></div>';
   } else if (d.kept === true){
     html += '<div class="card focus kept-today"><span class="stamp">Сдержано</span><div class="cap">Сегодня</div><h2' + (String(d.promise).length > 55 ? ' class="long"' : '') + '>' + esc(d.promise) + '</h2>';
@@ -313,10 +324,11 @@ function vToday(){
       if (d.reply) html += '<p style="margin-top:12px;color:var(--ink);font-weight:600">' + esc(d.reply) + '</p>';
       html += '<p style="margin-top:12px">Готово. Завтра будет ещё одно.</p>';
     }
+    if (window.Live) html += Live.dayScene(t) + '<div class="links"><button class="link" data-a="lvWatch" data-v="' + t.slice(0,7) + '">' + (sceneBusy ? 'Рисую эту сцену…' : 'Новая сцена в фильме месяца') + '</button></div>';
     if (d.bonus) html += '<p style="margin-top:12px"><span class="chip" style="--sc:var(--honey)">Бонус</span> <b>' + esc(d.bonus) + '</b>. ' + g('Заработал', 'Заработала', 'Заслужено') + ', забирай.</p>';
     html += '</div>';
   } else {
-    html += '<div class="card focus" style="--sc:var(--coral)"><div class="cap">Сегодня</div><h2>Не вышло. Бывает</h2><p>Счёт на месте. Завтра возьми шаг поменьше. Главное, не пропустить второй день подряд.</p>' +
+    html += '<div class="card focus" style="--sc:var(--coral)"><div class="cap">Сегодня</div><h2>Не вышло. Бывает</h2><p>' + (d.reply ? esc(d.reply) : 'Счёт на месте. Завтра возьми шаг поменьше. Главное, не пропустить второй день подряд.') + '</p>' +
       '<div class="links"><button class="link" data-a="undoKept">' + g('Всё-таки сдержал', 'Всё-таки сдержала', 'Всё-таки получилось') + '</button></div></div>';
   }
 
@@ -356,7 +368,7 @@ let filmTimer = 0, filmToken = 0;
 const fromLine = () => 'От: ' + (nameOf() || 'тебя') + ', через год';
 /* подпись коуча «— Имя, 21 декабря 2027» уже в тексте письма */
 const SIGNED = /\n— [^\n]{1,40}, \d{1,2} [а-яё]+ \d{4}/;
-function filmStop(){ filmToken++; clearTimeout(filmTimer); stopVoice(); if (window.Film) Film.stop(); }
+function filmStop(){ filmToken++; clearTimeout(filmTimer); stopVoice(); if (window.Film) Film.stop(); if (window.Live) Live.stop(); }
 let morningBusy = false;
 function waitLetter(){
   over('<button class="x" data-a="closeOver">×</button><div class="letter" id="wl"><div class="cap">' + human(today()) + '</div>' +
@@ -472,11 +484,13 @@ function setPromise(){
 /* ---------- вечер ---------- */
 function kept(){
   const d = day();
+  if (d.kept === false) delete d.reply;   // ответ был про «не вышло»
   if (d.kept !== true){ d.kept = true; D.kept++; freshTally = true; }
   if (D.boss && !D.boss.won && /босс|удар/i.test((d.pk || '') + ' ' + (d.promise || '')) && !D.boss.hits.some(h => h.d === today())){ D.boss.hits.push({d:today(), t:d.promise}); bossHitFresh = true; }
   // случайный бонус: примерно каждый четвёртый день, но не два дня подряд
   const last = D.lastBonus ? between(D.lastBonus, today()) : 99;
   if (!d.bonus && D.rewards.length && last > 1 && Math.random() < 0.27){ d.bonus = rnd(D.rewards); D.lastBonus = today(); }
+  if (window.Live) Live.ensureDay(today(), false);
   haptic('success'); A.sfx && A.sfx('stamp');
   save(); render();
   if (d.bonus) setTimeout(() => sheet('<div class="bonus"><div class="cap">Случайный бонус</div><div class="ico"></div><h1 class="step-h">' + esc(d.bonus) + '</h1><p class="step-p">Выпал сегодня. ' + g('Ты его заработал', 'Ты его заработала', 'Он заслужен') + ', так что без чувства вины.</p><button class="btn" data-a="closeSheet">Забираю</button></div>'), 1100);
@@ -543,7 +557,7 @@ function notKept(){ const d = day(); if (d.kept === true) D.kept = Math.max(0, D
 function undoKept(){ kept(); }
 async function proofPhoto(){
   const n = await pickPhoto(); if (!n) return;
-  const d = day(); d.proof = {type:'photo', file:n}; save(); render();
+  const d = day(); d.proof = {type:'photo', file:n}; save(); drawToday(); render();
 }
 let recOn = false, recT0 = 0, recTick = 0;
 function recSheet(title, sub, onDone, maxSec){
@@ -576,7 +590,7 @@ async function recToggle(){
 }
 function proofVoice(){
   recSheet(g('Что ты сделал сегодня?', 'Что ты сделала сегодня?', 'Что сегодня получилось?'), 'До 15 секунд. В воскресенье послушаешь всё подряд.', async v => {
-    const d = day(); d.proof = {type:'voice', file:v.file, text:v.text, dur:v.dur}; save(); render();
+    const d = day(); d.proof = {type:'voice', file:v.file, text:v.text, dur:v.dur}; save(); drawToday(); render();
     if (v.text){
       const ctx = cctx();
       let r = null;
@@ -586,6 +600,75 @@ function proofVoice(){
     }
   });
 }
+
+/* сцена дня: сразу черновик по словам обещания, потом её рисует ИИ */
+let sceneBusy = false;
+function drawToday(){
+  if (!window.Live || !hasAI() || sceneBusy) return;
+  const d = dayIf(); if (!d || (d.scene && d.scene.src === 'ai')) return;
+  sceneBusy = true;
+  Live.drawMissing([today()]).finally(() => { sceneBusy = false; if (tab === 'today' && $('#over').hidden && $('#sheet').hidden) render(); });
+}
+/* ---------- вечер голосом ---------- */
+function tellDay(){
+  const p = day().promise;
+  recSheet('Как прошло?', '«' + p + '». Расскажи своими словами, до 30 секунд. Отметка поставится сама.', async v => {
+    const d = day(); if (!d.promise || d.kept != null) return;
+    let r = null;
+    if (v.text){
+      const ctx = cctx(); ctx.todayDay = d;
+      if (hasAI()){ sheet('<div class="cap">Вечер</div><h1 class="step-h">Слушаю…</h1><p class="step-p">«' + esc(shortQ(v.text, 180)) + '»</p>'); const q = Coach.eveningPrompt(ctx, v.text); const t = await ask(q.system, q.user, q.maxTokens, q.effort); r = t && Coach.parseEvening(t, ctx); }
+      if (!r) r = Coach.offlineEvening(v.text);
+    }
+    if (d.kept != null) return;
+    if (r && r.kept !== 'unclear') return applyEvening(v, r.kept === 'yes', r.reply);
+    window.__evening = ok => applyEvening(v, ok, r && r.reply);
+    sheet('<div class="cap">Вечер</div><h1 class="step-h">' + (v.text ? 'Так сдержано или нет?' : 'Слов не слышно') + '</h1><p class="step-p">' + (v.text ? '«' + esc(shortQ(v.text, 180)) + '»' : 'Запись сохранена. Отметь сам, одним нажатием.') + '</p>' +
+      '<button class="btn" data-a="evYes" style="--sc:var(--leaf)">Сдержано</button><button class="btn ghost" data-a="evNo">Не вышло</button>');
+  }, 30);
+}
+function applyEvening(v, ok, reply){
+  const d = day(); closeSheet();
+  if (d.kept != null) return;
+  const note = {type:'voice', file:v.file, text:v.text || '', dur:v.dur || 0};
+  if (ok){
+    d.proof = note;
+    if (!reply && v.text && Coach.offlineProofReply) reply = Coach.offlineProofReply(cctx(), v.text);
+    if (reply) d.reply = reply;
+    keptBurst(null);
+    setTimeout(() => drawToday(), 600);
+  } else { d.note = note; if (reply) d.reply = reply; notKept(); view.scrollTop = 0; }
+  toast(ok ? 'Отметка стоит: сдержано' : 'Отметка стоит: не вышло. Счёт на месте');
+}
+
+/* ---------- возвращение: два и больше полных дня без приложения ---------- */
+function gapDays(){
+  const t = today(), ks = Object.keys(D.days).filter(k => k < t && D.days[k] && (D.days[k].promise || D.days[k].kept != null)).sort();
+  return ks.length ? between(ks[ks.length-1], t) - 1 : 0;
+}
+let backOpts = [], backI = 0;
+function backDue(){ const d = dayIf(); return D.onb && gapDays() >= 2 && !(d && d.promise) && D.backSeen !== today(); }
+function backScreen(){
+  if (!backOpts.length){
+    const seen = {};
+    backOpts = Coach.offlineOptions(cctx()).map(o => ({k:o.k, t:o.k === 'Удар по боссу' && D.boss ? '2 минуты на «' + shortQ(D.boss.title, 50) + '»: только первый шаг' : String(o.mini || o.t).replace(/ к ней$/, ' к цели месяца')}))
+      .concat([{t:'2 минуты: открыть то, что откладывается, и сделать первый шаг'}, {t:'Выйти на улицу и пройтись 5 минут'}, {t:'Написать одному близкому человеку'}])
+      .filter(o => o.t && !/^1 минута/.test(o.t) && !seen[o.t.toLowerCase()] && (seen[o.t.toLowerCase()] = 1)).slice(0, 5);
+    backI = 0;
+  }
+  const o = backOpts[backI % backOpts.length];
+  over('<div class="back"><div class="back-pic">' + (window.Live ? Live.svg({place:'home', time:'dusk', pose:'walk', x:30}, {crop:1, key:'back'}) : '') + '</div>' +
+    '<h1 class="step-h">С возвращением' + (nameOf() ? ', ' + esc(nameOf()) : '') + '</h1><p class="step-p">' + (D.kept ? 'Счёт на месте: ' + D.kept + '. ' : '') + 'Одно дело на 2 минуты, и ты снова в игре.</p>' +
+    '<div class="back-do">' + esc(o.t) + '</div><button class="btn" data-a="backTake">Беру</button>' +
+    '<div class="links" style="justify-content:center"><button class="link" data-a="backNext">Другое дело</button><button class="link" data-a="backClose">Просто посмотрю</button></div></div>');
+}
+function backTake(){
+  const o = backOpts[backI % backOpts.length], d = day();
+  Object.assign(d, {promise:o.t, mini:'', ifThen:'', pk:o.k || '', kept:null, back:gapDays()});
+  D.backSeen = today(); D.returns = (+D.returns || 0) + 1;
+  haptic('medium'); A.sfx && A.sfx('stamp'); save(); closeOver(); view.scrollTop = 0; toast('Сделай прямо сейчас, это 2 минуты');
+}
+function maybeBack(){ if (backDue() && $('#over').hidden && $('#sheet').hidden) { tab = 'today'; render(); backOpts = []; backScreen(); return true; } return false; }
 
 /* ---------- босс ---------- */
 function newBoss(){
@@ -667,7 +750,9 @@ function vPath(){
   const photos = [], voices = [];
   Object.keys(D.days).sort().reverse().forEach(k => { const p = D.days[k].proof; if (!p) return; (p.type === 'photo' ? photos : voices).push(Object.assign({k}, p)); });
   const wPhotos = photos.filter(p => ks.includes(p.k)), wVoices = voices.filter(p => ks.includes(p.k));
-  let h = '<div class="card" style="--sc:var(--coral)"><div class="cap">Голосовые за неделю</div>' + (wVoices.length ? wVoices.map(v => '<div class="voice"><button class="pbtn" data-a="play" data-f="'+esc(v.file)+'">'+PLAY+'</button><div><div class="d">'+human(v.k)+'</div><div class="t">'+esc(v.text||'Голосовая заметка')+'</div></div></div>').join('') + (wVoices.length > 1 ? '<button class="btn ghost" data-a="playAll">Слушать подряд</button>' : '') : '<p style="margin-top:8px">Пока пусто. Вечером после «' + keptWord() + '» запиши 15 секунд.</p>') + '</div>';
+  const ms = window.Live ? Live.monthKeys() : [];
+  let h = ms.length ? Live.monthCard(ms[0]) + (ms.length > 1 ? '<div class="links" style="flex-wrap:wrap;margin:0 2px 14px">' + ms.slice(1, 7).map(m => '<button class="link" data-a="lvWatch" data-v="' + m + '">Фильм: ' + MONTHS_N[+m.slice(5)-1] + '</button>').join('') + '</div>' : '') : '';
+  h += '<div class="card" style="--sc:var(--coral)"><div class="cap">Голосовые за неделю</div>' + (wVoices.length ? wVoices.map(v => '<div class="voice"><button class="pbtn" data-a="play" data-f="'+esc(v.file)+'">'+PLAY+'</button><div><div class="d">'+human(v.k)+'</div><div class="t">'+esc(v.text||'Голосовая заметка')+'</div></div></div>').join('') + (wVoices.length > 1 ? '<button class="btn ghost" data-a="playAll">Слушать подряд</button>' : '') : '<p style="margin-top:8px">Пока пусто. Вечером после «' + keptWord() + '» запиши 15 секунд.</p>') + '</div>';
   if (wPhotos.length) h += '<div class="card" style="--sc:var(--skyb)"><div class="cap">Фото за неделю</div><div class="thumbs">' + wPhotos.map(p => '<div class="ph" data-img="'+esc(p.file)+'"></div>').join('') + '</div></div>';
   h += '<div class="card hot" style="--sc:var(--skyb)"><div class="cap">Разбор недели</div>' + (D.review && D.review.k === today() ? '<div class="letter-text" style="margin-top:12px;font-size:16px">' + esc(D.review.t) + '</div>' : '<p style="margin-top:8px">' + (hasAI() ? 'ИИ посмотрит на обещания и голосовые и честно скажет, что работает, а что нет.' : 'Подключи ИИ в настройках, и здесь будет честный разбор недели.') + '</p>' + (hasAI() ? '<button class="btn" data-a="review" style="--sc:var(--skyb)">Разобрать неделю</button>' : '')) +
     '<button class="btn ghost" data-a="shareWeek">Отправить отчёт другу</button></div>';
@@ -850,10 +935,13 @@ const act = {
   quickPromise: () => choosePromise(),
   choosePromise: () => choosePromise(),
   pickOpt: el => { chosen = +el.dataset.i; document.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === el)); const own = $('#own'); if (own) own.value = ''; haptic(); },
-  setPromise, notKept, undoKept, proofPhoto, proofVoice,
+  setPromise, notKept, undoKept, proofPhoto, proofVoice, tellDay,
+  evYes: () => window.__evening && window.__evening(true), evNo: () => window.__evening && window.__evening(false),
+  backTake, backNext: () => { backI++; haptic(); backScreen(); }, backClose: () => { D.backSeen = today(); save(); closeOver(); },
+  lvWatch: async el => { if (!window.Live) return; over('', true); await Live.watch(el.dataset.v, $('#over')); if (!$('#over').hidden) closeOver(); },
   /* у кнопки-удержания клик не засчитывает (только удержание); с клавиатуры (detail 0) — можно */
   kept: (el, e) => { if (el && el.classList && el.classList.contains('hold') && !(e && e.detail === 0)) return; kept(); },
-  proofSkip: () => { day().proofSkip = true; save(); render(); },
+  proofSkip: () => { day().proofSkip = true; save(); drawToday(); render(); },
   readLetter: () => showLetter(false),
   play: el => { playAllTok++; playVoice(el.dataset.f); },
   recToggle, newBoss, saveBoss, bossHit, saveHit, bossWon, bossLost,
@@ -881,8 +969,12 @@ const act = {
   ob: el => obSave(+el.dataset.s),
 };
 function refreshFilmEditor(){ if (!$('#over').hidden && $('#obf')) { onboarding(3); } else render(); }
+if (window.Live){
+  Live.init({D, save, ask, hasAI, fileUrl, playVoice, stopVoice, haptic, audio: A});
+  setTimeout(() => { if (hasAI()) Live.drawMissing(); }, 9000);   // прошлые дни, которые ещё не нарисованы, понемногу
+}
 if (window.Film){
-  Film.init({D, save, refresh: refreshFilmEditor, pickPhoto, recSheet, fileUrl, playVoice, stopVoice, toast, uid, haptic, today,
+  Film.init({D, save, refresh: refreshFilmEditor, pickPhoto, pickPhotos, recSheet, fileUrl, playVoice, stopVoice, toast, uid, haptic, today,
     editText: (title, sub, value, onSave) => editText(title, sub, value, onSave),
     delFile: name => post({type:'delFile', name}),
     ask: (sys, user, max) => ask(sys, user, max), hasAI,
@@ -901,15 +993,18 @@ window.__open = what => {
   closeSheet();
   if (!$('#over').hidden) return;
   tab = 'today'; render();
+  if (maybeBack()) return;
   const d = dayIf();
   if (what === 'morning' && !(d && d.promise)) morning();
+  if (what === 'evening' && d && d.promise && d.kept == null) tellDay();
 };
 
 /* ---------- старт ---------- */
 if (migratedName) save();   // имя и род из миграции сразу в хранилище
 theme(); setInterval(theme, 60000);
 render();
+maybeBack();
 post({type:'ready'});
 planNotifications();
-document.addEventListener('visibilitychange', () => { if (!document.hidden){ theme(); if ($('#over').hidden) render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ theme(); if ($('#over').hidden){ if (!maybeBack()) render(); } } });
 })();

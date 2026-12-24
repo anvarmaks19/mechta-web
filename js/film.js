@@ -530,8 +530,9 @@ function Player(container, D, script, o, resolve){
     } else {
       const has = s.imgs.length > 0;
       const step = s.vdur ? clamp(s.vdur * 0.7 / Math.max(1, s.text.split(/\s+/).length), 70, 340) : 90;
-      h = (has ? '' : sky(SKY[s.act] || 'future')) + '<div class="fm-shots"></div><div class="fm-shade' + (has ? '' : ' fm-shade-soft') + '"></div>' +
-        '<div class="fm-cap' + (has ? '' : ' fm-cap-mid') + '">' + (s.title ? '<div class="fm-over">' + esc(s.title) + '</div>' : '') +
+      const art = !has && window.Live && s.text ? Live.svg(Live.offline({promise:s.text}, 'x-0-' + (s.f.id || '')), {key:s.f.id}) : '';
+      h = (has ? '' : art ? '<div class="fm-art">' + art + '</div>' : sky(SKY[s.act] || 'future')) + '<div class="fm-shots"></div><div class="fm-shade' + (has || art ? '' : ' fm-shade-soft') + '"></div>' +
+        '<div class="fm-cap' + (has || art ? '' : ' fm-cap-mid') + '">' + (s.title ? '<div class="fm-over">' + esc(s.title) + '</div>' : '') +
         '<p class="fm-txt fm-sz-' + capSize(s.text) + '">' + words(s.text, 450, step, false, false) + '</p></div>';
     }
     el.innerHTML = h;
@@ -678,8 +679,9 @@ const actions = {
   fmImg: async el => {
     const f = frameAt(el); if (!f || !H.pickPhoto) return;
     if ((f.imgs||[]).length >= MAX_IMGS){ H.toast && H.toast('В кадре до ' + MAX_IMGS + ' фото'); return; }
-    const n = await H.pickPhoto(); if (!n) return;
-    f.imgs = (f.imgs || []).concat(n); syncImg(f); refresh();
+    const left = MAX_IMGS - (f.imgs || []).length;
+    const ns = H.pickPhotos ? await H.pickPhotos(left) : [await H.pickPhoto()].filter(Boolean); if (!ns.length) return;
+    f.imgs = (f.imgs || []).concat(ns); syncImg(f); refresh();
   },
   fmImgDel: el => {
     const f = frameAt(el); if (!f) return;
