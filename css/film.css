@@ -57,21 +57,21 @@
 
 .fm-cap{position:absolute; left:24px; right:24px; bottom:calc(var(--fm-lb) + 26px); z-index:2}
 .fm-cap-mid{bottom:auto; top:50%; transform:translateY(-55%)}
-.fm-txt{margin:0; overflow:hidden; font-weight:700; letter-spacing:-.022em; line-height:1.1; text-wrap:balance; color:var(--fm-ink);
+.fm-txt{margin:0; overflow:hidden; font-family:var(--fm-title); font-weight:800; line-height:1; text-wrap:balance; color:var(--fm-ink);
   text-shadow:0 1px 24px rgba(0,0,0,.35)}
-.fm-sz-l{font-size:36px}
-.fm-sz-m{font-size:29px; line-height:1.13}
-.fm-sz-s{font-size:23px; line-height:1.2; letter-spacing:-.012em}
-.fm-cap-mid .fm-sz-l{font-size:40px}
-.fm-cap-mid .fm-sz-m{font-size:32px}
+.fm-sz-l{font-size:50px}
+.fm-sz-m{font-size:41px; line-height:1.02}
+.fm-sz-s{font-size:32px; line-height:1.06}
+.fm-cap-mid .fm-sz-l{font-size:56px}
+.fm-cap-mid .fm-sz-m{font-size:45px}
 
 .fm-title-box, .fm-open-box{position:absolute; left:26px; right:26px; top:var(--fm-lt); bottom:var(--fm-lb); display:flex; flex-direction:column; justify-content:center; transform-origin:0 50%; z-index:2}
-.fm-tt{margin:0; font-family:var(--fm-title); font-weight:700; font-size:44px; line-height:1.08; letter-spacing:-.012em; overflow:hidden; text-wrap:balance; color:var(--fm-ink)}
-.fm-tt-s{font-size:38px; line-height:1.06}
+.fm-tt{margin:0; font-family:var(--fm-title); font-weight:800; font-size:66px; line-height:.95; overflow:hidden; text-wrap:balance; color:var(--fm-ink)}
+.fm-tt-s{font-size:52px; line-height:.97}
 .fm-tl{margin:20px 0 0; font-size:18px; line-height:1.4; font-weight:500; color:var(--fm-dim); max-width:30ch; text-wrap:pretty}
 .fm-open-box .fm-over{margin-bottom:16px}
 .fm-open-box .fm-over::before{display:none}
-.fm-open-box .fm-tt{font-size:40px}
+.fm-open-box .fm-tt{font-size:58px}
 .fm-rule{width:0; height:1.5px; background:var(--fm-warm); margin:0 0 20px; opacity:.85; animation:fmRule 1.6s cubic-bezier(.6,0,.2,1) .25s forwards}
 @keyframes fmRule{to{width:64px}}
 
@@ -79,7 +79,7 @@
 .fm-today{position:absolute; left:26px; right:26px; bottom:calc(env(safe-area-inset-bottom, 0px) + 72px); z-index:2}
 .fm-day{display:flex; align-items:baseline; gap:12px; margin-bottom:18px; opacity:0; animation:fmWord .9s ease .2s forwards}
 .fm-day span{font-size:20px; font-weight:600; color:var(--fm-warm2)}
-.fm-num{font-family:var(--fm-title); font-size:112px; overflow:hidden; line-height:.9; font-weight:700; letter-spacing:-.03em; font-variant-numeric:tabular-nums; color:var(--fm-ink)}
+.fm-num{font-family:var(--fm-title); font-size:180px; overflow:hidden; line-height:.82; font-weight:900; letter-spacing:-.01em; font-variant-numeric:tabular-nums; color:var(--fm-ink)}
 .fm-k-today .fm-tl{color:rgba(244,237,227,.82)}
 
 /* леттербокс: в кино входим, в жизнь выходим */

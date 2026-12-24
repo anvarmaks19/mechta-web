@@ -70,7 +70,7 @@
 .lv-prev{position:relative;display:block;width:100%;aspect-ratio:390/290;overflow:hidden}
 .lv-play{position:absolute;right:16px;bottom:16px;width:56px;height:56px;border-radius:50%;background:var(--sun);display:grid;place-items:center}
 .lv-play svg{width:22px;height:22px;fill:var(--sun-ink);margin-left:3px}
-.lv-today{aspect-ratio:390/290;border-radius:18px;overflow:hidden;margin-top:14px}
+.lv-today{aspect-ratio:390/290;border-radius:22px;overflow:hidden;margin-top:16px}
 .lv-new{animation:lvNew .7s ease-out}
 @keyframes lvNew{from{opacity:0}to{opacity:1}}
 
@@ -87,12 +87,12 @@
 .lv-sc::after{content:"";position:absolute;left:0;right:0;bottom:0;height:44%;background:linear-gradient(transparent,rgba(8,13,24,.82) 62%)}
 .lv-cap{position:absolute;left:24px;right:24px;bottom:calc(var(--sb) + 40px);z-index:2;animation:lvUp .8s .35s var(--out) both}
 .lv-cap small,.lv-tt small{display:block;font-size:14px;font-weight:600;opacity:.75;margin-bottom:8px}
-.lv-cap p{font-family:var(--display);font-weight:700;font-size:24px;line-height:1.25;text-wrap:balance}
+.lv-cap p{font-family:var(--display);font-weight:800;font-size:36px;line-height:1.02;text-wrap:balance}
 .lv-cap p.long{font-family:var(--sans);font-size:19px;font-weight:600;line-height:1.4}
 @keyframes lvUp{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
 .lv-tt{position:absolute;left:24px;right:24px;top:calc(var(--st) + 84px);z-index:2;animation:lvUp 1s .3s var(--out) both}
-.lv-tt h1{font-family:var(--display);font-weight:800;font-size:36px;line-height:1.1;text-wrap:balance;overflow-wrap:break-word}
-.lv-tt h1.s{font-size:27px;line-height:1.22}
+.lv-tt h1{font-family:var(--display);font-weight:900;font-size:58px;line-height:.95;text-wrap:balance;overflow-wrap:break-word}
+.lv-tt h1.s{font-size:44px;line-height:1}
 .lv-tt p{font-size:18px;line-height:1.4;font-weight:500;margin-top:14px;max-width:30ch}
 .lv-tt h1,.lv-tt p,.lv-tt small{text-shadow:0 1px 14px rgba(8,13,24,.45)}
 .lv-end{top:auto;bottom:calc(var(--sb) + 36px)}
@@ -119,4 +119,4 @@
 /* возвращение */
 .back{display:flex;flex-direction:column;min-height:100%}
 .back-pic{aspect-ratio:390/290;max-height:38vh;border-radius:24px;overflow:hidden;margin-bottom:24px}
-.back-do{font-family:var(--display);font-weight:700;font-size:21px;line-height:1.35;margin:22px 0 4px;padding:20px;border-radius:18px;background:var(--slab-hi);text-wrap:balance}
+.back-do{font-family:var(--display);font-weight:800;font-size:31px;line-height:1.05;margin:22px 0 4px;padding:22px 20px;border-radius:28px;background:var(--c-bg);color:var(--c-ink);text-wrap:balance}
