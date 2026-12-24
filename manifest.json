@@ -1,16 +1,16 @@
 {
- "version": 4,
- "built": "2026-12-22T15:48:44+00:00",
+ "version": 5,
+ "built": "2026-12-24T16:46:20+00:00",
  "minNative": 0,
  "files": [
   {
    "path": "index.html",
-   "sha256": "a24bb635023cc9b6549befde6f840949f30b6061fea1f4785b660e53a243a5e0",
-   "size": 1738
+   "sha256": "ac0d3f92f0662f6b56fb9414cdd0ee59550e8241cf87f2d9f54d14dc47281098",
+   "size": 1817
   },
   {
    "path": "version.json",
-   "sha256": "cb7eaac38e4e63301a8c274daf072bd6144f07e2d883bdc1b9c45e2d8c1375e3",
+   "sha256": "2d5f4c6206194c2d84e89dfd5d1efb3973bad81f8d6ad900a1d364ce995903ce",
    "size": 15
   },
   {
@@ -22,6 +22,11 @@
    "path": "css/fonts.css",
    "sha256": "52ed357b66a5cf2ea5de9336906392128b967905a14e1d196f9dbee595a8208f",
    "size": 1568
+  },
+  {
+   "path": "css/live.css",
+   "sha256": "c915894abfec67e6545825e27ecce0d13cb3d09ef7729d6be1fc7661430fccd3",
+   "size": 9097
   },
   {
    "path": "css/m5.css",
@@ -65,18 +70,23 @@
   },
   {
    "path": "js/coach.js",
-   "sha256": "26605f536bae49dce385daf742a9b3aa3fc8891910f2196c0d81a1f23e04df9c",
-   "size": 84482
+   "sha256": "542ef6b59697abee9d3bbbbcb459f064261b629c463bc061187b14a00c74ffcf",
+   "size": 86832
   },
   {
    "path": "js/film.js",
-   "sha256": "31b2c294e10a7451c4af57c2de5c300f8506ca188f6e162755e72337cfdf970f",
-   "size": 47588
+   "sha256": "9542134d4e0add07205d3ed2b576d0b9913d0f9883e0be1501fd1e5d1520eb32",
+   "size": 47907
+  },
+  {
+   "path": "js/live.js",
+   "sha256": "1137dca07a752290ee7a3e89decd32d78a9ec1a98283b27e2993d9319ec1c3d5",
+   "size": 50943
   },
   {
    "path": "js/m4.js",
-   "sha256": "258a3587029285891d8530aa90f14a38bd182bab1afbcf49600de91431d0379e",
-   "size": 69935
+   "sha256": "cae684f3e1134e94e2864ade6fb4febf7c20ea9ee9b700b5d5dc60b8fec624cc",
+   "size": 77470
   },
   {
    "path": "js/ota.js",
