@@ -1,6 +1,6 @@
 {
- "version": 6,
- "built": "2026-12-24T17:19:47+00:00",
+ "version": 7,
+ "built": "2026-12-24T17:53:37+00:00",
  "minNative": 0,
  "files": [
   {
@@ -10,13 +10,13 @@
   },
   {
    "path": "version.json",
-   "sha256": "0d4c942da36239f98ba7c18e906b8ad2729361428610028240af3a5f0f5e46f2",
+   "sha256": "912d07996e6b3b574c02df841f98f2c062853643eab59c5bef08a353dd7c1cd3",
    "size": 15
   },
   {
    "path": "css/app.css",
-   "sha256": "00ab56c7d12c99ed0090896bdf7d4809a4595a9839c7619b351c1e206423fca2",
-   "size": 28903
+   "sha256": "903340a0bf3c9b0d9fd141095728801b52834bcb45f568057a126059b8a20e7b",
+   "size": 29066
   },
   {
    "path": "css/film.css",
@@ -30,13 +30,13 @@
   },
   {
    "path": "css/live.css",
-   "sha256": "b040172872bfe4bfe3e5f1eb5aa593d9d2ace4775129e9f7728c57855209fa6e",
-   "size": 9115
+   "sha256": "1808017053b93bdcfb1d1f72ba04055078da0c82b9b0c1e74cc48fc0262c5667",
+   "size": 9310
   },
   {
    "path": "css/world.css",
-   "sha256": "3043b554bea44d53e7cd805a3245beeb09a81c7c4f109c5627bfd14a0b3bb1c7",
-   "size": 9565
+   "sha256": "34083cbfb8b12936a4d67ddee4c4f9c28dd1c585c5659a5d52b6303eaf032262",
+   "size": 9657
   },
   {
    "path": "fonts/Golos-cyrillic-ext.woff2",
@@ -70,23 +70,23 @@
   },
   {
    "path": "js/coach.js",
-   "sha256": "542ef6b59697abee9d3bbbbcb459f064261b629c463bc061187b14a00c74ffcf",
-   "size": 86832
+   "sha256": "6898196bd946a4857d83db399a94d61e31bb9168f3a0cf822bc449a71a28ed20",
+   "size": 86835
   },
   {
    "path": "js/film.js",
-   "sha256": "9542134d4e0add07205d3ed2b576d0b9913d0f9883e0be1501fd1e5d1520eb32",
+   "sha256": "827ebd3f8a0f2a64fee168d55b08c6b9def2d12f245ee4df8ec3d4de8be0cdbb",
    "size": 47907
   },
   {
    "path": "js/live.js",
-   "sha256": "17831b8cd5dbe55f749ffc8d7debb4ef4b9e3cc7f258929a8aa744fde46f2e5c",
-   "size": 50951
+   "sha256": "8621d7130a6a92dcef06f810bcde4b9e33bbddde82d87f2fcb05e500851c7bab",
+   "size": 51598
   },
   {
    "path": "js/m4.js",
-   "sha256": "29f53630c4415d749d3057c72836c9c64b4d850e7e8a9fa825d903307b44a1bb",
-   "size": 81110
+   "sha256": "f032396e51f038d8bc173d124f22bd193b9cb1a15323afb451c047a4b6b236ff",
+   "size": 82223
   },
   {
    "path": "js/ota.js",
@@ -95,8 +95,8 @@
   },
   {
    "path": "js/world.js",
-   "sha256": "4df23996bc5f2a63b72cafb238edc39bd3216ba8b0193a55e188b9089853749a",
-   "size": 22701
+   "sha256": "8e74c067915b54a7636df8d87b96aa17616f4c3a03959402ab0c76bb5f63e6e6",
+   "size": 23169
   }
  ]
 }
