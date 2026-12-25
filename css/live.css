@@ -91,6 +91,7 @@
 .lv-cap p.long{font-family:var(--sans);font-size:19px;font-weight:600;line-height:1.4}
 @keyframes lvUp{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
 .lv-tt{position:absolute;left:24px;right:24px;top:calc(var(--st) + 84px);z-index:2;animation:lvUp 1s .3s var(--out) both}
+.lv-tt:not(.lv-end)::before{content:"";position:absolute;z-index:-1;left:-24px;right:-24px;top:calc(-84px - var(--st));bottom:-70px;background:linear-gradient(rgba(8,13,24,.62) 60%,transparent)}
 .lv-tt h1{font-family:var(--display);font-weight:900;font-size:58px;line-height:.95;text-wrap:balance;overflow-wrap:break-word}
 .lv-tt h1.s{font-size:44px;line-height:1}
 .lv-tt p{font-size:18px;line-height:1.4;font-weight:500;margin-top:14px;max-width:30ch}
