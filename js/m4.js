@@ -281,9 +281,19 @@ function render(){
   shownTab = tab;
   view.innerHTML = '<div class="v-in' + (enter ? ' enter' : '') + (freshKept ? ' fresh' : '') + '" style="--dir:' + dir + '">' + (tab === 'today' ? vToday() : tab === 'dream' ? vDream() : vPath()) + '</div>';
   freshKept = false;
-  hydrate(view);
+  hydrate(view); fitHero();
   if (window.World) World.cam(tab);
 }
+/* длинное имя уходит на вторую строку: счёт становится меньше, чтобы не лечь на двор */
+function fitHero(){ const h = view.querySelector('.hello'), s = view.querySelector('.score'); if (h && s) s.classList.toggle('tight', h.offsetHeight > 46); }
+/* поле растёт вместе с текстом: ничего не прячется за край */
+const growField = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+const growAll = () => document.querySelectorAll('textarea.one').forEach(growField);
+new MutationObserver(growAll).observe($('#sbox'), {childList:true, subtree:true});
+new MutationObserver(growAll).observe($('#over'), {childList:true, subtree:true});
+document.addEventListener('input', e => { const el = e.target; if (!el.classList || !el.classList.contains('one')) return; if (/\n/.test(el.value)) el.value = el.value.replace(/\s*\n+\s*/g, ' '); growField(el); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('one')){ e.preventDefault(); e.target.blur(); } });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitHero(); growAll(); });
 let scrollRaf = 0;
 view.addEventListener('scroll', () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; const y = Math.max(0, view.scrollTop); if (window.World) World.scroll(y); document.body.classList.toggle('scrolled', y > 300); }); }, {passive:true});
 
@@ -313,8 +323,8 @@ function vToday(){
       '<div class="links"><button class="link" data-a="quickPromise">Сразу к обещанию</button></div></div>';
   } else if (d.kept == null){
     html += '<div class="card focus" style="--sc:var(--leaf)"><div class="cap">Твоё слово на сегодня</div><h2' + (String(d.promise).length > 55 ? ' class="long"' : '') + '>' + esc(d.promise) + '</h2>' +
-      '<button class="hold" data-a="kept" aria-label="' + keptWord() + ': удерживай"><span class="lbl">' + keptWord() + '<small>Держи, пока солнце встаёт</small></span>' +
-      '<span class="ink" aria-hidden="true"><span class="lbl">' + keptWord() + '<small>Держи, пока солнце встаёт</small></span></span><i class="knob"></i>' +
+      '<button class="hold" data-a="kept" aria-label="' + keptWord() + ': удерживай"><span class="lbl">' + keptWord() + '<small>Держи до восхода</small></span>' +
+      '<span class="ink" aria-hidden="true"><span class="lbl">' + keptWord() + '<small>Держи до восхода</small></span></span><i class="knob"></i>' +
       '<svg class="hillf" viewBox="0 0 340 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14C50 2 110 4 170 12S280 20 340 6V26H0z"/></svg></button>' +
       '<button class="btn ghost" data-a="tellDay">Рассказать голосом</button>' +
       (d.mini ? '<p style="margin-top:16px">Тяжёлый день? Хватит и этого: <b>' + esc(d.mini) + '</b></p>' : '') + (d.ifThen ? '<p class="ifthen">' + esc(d.ifThen) + '</p>' : '') +
@@ -360,7 +370,7 @@ function bossCard(){
   bossHitFresh = false;
   let h = '<div class="card hot" style="--sc:var(--coral)"><div class="cap">Босс недели · день ' + Math.min(dn,7) + ' из 7</div><h2>' + esc(b.title) + '</h2>';
   h += '<div class="hp">' + bar + '</div><div class="hp-t"><span>' + (b.hits.length ? b.hits.length + ' ' + plural(b.hits.length,'удар','удара','ударов') : 'Ещё ни одного удара') + '</span>' +
-    (b.hits.length ? '<span>последний: ' + esc(shortQ(b.hits[b.hits.length-1].t, 28)) + '</span>' : '<span>начни с самого маленького</span>') + '</div>';
+    (b.hits.length ? '<span>последний: ' + esc(b.hits[b.hits.length-1].t) + '</span>' : '<span>начни с самого маленького</span>') + '</div>';
   if (dn > 7){
     h += '<p style="margin-top:12px">Неделя прошла, а босс жив.' + (D.stake ? ' Ставка: <b>' + esc(D.stake) + '</b>.' : '') + '</p>' +
       '<div class="row"><button class="btn small" data-a="bossWon" style="--sc:var(--leaf)">' + g('Всё-таки победил', 'Всё-таки победила', 'Всё-таки победа') + '</button><button class="btn small ghost" data-a="bossLost">Отдаю ставку</button></div>';
@@ -473,7 +483,7 @@ function choosePromise(){
   over('<button class="x" data-a="closeOver">×</button><div class="cap">Одно обещание</div><h1 class="step-h">Что ты точно сделаешь сегодня?</h1>' +
     '<p class="step-p">Маленькое, но настоящее. Сдержанное маленькое лучше несдержанного большого.</p><div class="opts">' +
     opts.map((o,i) => '<button class="opt" data-a="pickOpt" data-i="'+i+'"><small>'+esc(o.k||'Вариант')+'</small>'+esc(o.t)+(o.ifThen?'<em class="ifthen">'+esc(o.ifThen)+'</em>':'')+'</button>').join('') +
-    '</div><input class="field" id="own" placeholder="Или своё обещание…" maxlength="120">' +
+    '</div><textarea class="field one" rows="1" id="own" placeholder="Или своё обещание…" maxlength="120"></textarea>' +
     '<button class="btn" data-a="setPromise">Обещаю</button>');
 }
 function setPromise(){
@@ -649,7 +659,7 @@ function backDue(){ const d = dayIf(); return D.onb && gapDays() >= 2 && !(d && 
 function backScreen(){
   if (!backOpts.length){
     const seen = {};
-    backOpts = Coach.offlineOptions(cctx()).map(o => ({k:o.k, t:o.k === 'Удар по боссу' && D.boss ? '2 минуты на «' + shortQ(D.boss.title, 50) + '»: только первый шаг' : String(o.mini || o.t).replace(/ к ней$/, ' к цели месяца')}))
+    backOpts = Coach.offlineOptions(cctx()).map(o => ({k:o.k, t:o.k === 'Удар по боссу' && D.boss ? '2 минуты на «' + shortQ(D.boss.title, 90) + '»: только первый шаг' : String(o.mini || o.t).replace(/ к ней$/, ' к цели месяца')}))
       .concat([{t:'2 минуты: открыть то, что откладывается, и сделать первый шаг'}, {t:'Выйти на улицу и пройтись 5 минут'}, {t:'Написать одному близкому человеку'}])
       .filter(o => o.t && !/^1 минута/.test(o.t) && !seen[o.t.toLowerCase()] && (seen[o.t.toLowerCase()] = 1)).slice(0, 5);
     backI = 0;
@@ -671,8 +681,8 @@ function maybeBack(){ if (backDue() && $('#over').hidden && $('#sheet').hidden) 
 /* ---------- босс ---------- */
 function newBoss(){
   sheet('<div class="cap">Босс недели</div><h1 class="step-h">Дело, которое ты тянешь</h1><p class="step-p">Звонок, разговор, решение, документ. Семь дней маленьких ударов.</p>' +
-    '<input class="field" id="bt" maxlength="90" placeholder="Например: позвонить насчёт…" value="' + esc(D.boss && !D.boss.won && between(D.boss.since,today()) <= 7 ? D.boss.title : '') + '">' +
-    '<input class="field" id="bs" maxlength="90" placeholder="Ставка, если не победишь (необязательно)" value="' + esc(D.stake||'') + '">' +
+    '<textarea class="field one" rows="1" id="bt" maxlength="90" placeholder="Например: позвонить в…">' + esc(D.boss && !D.boss.won && between(D.boss.since,today()) <= 7 ? D.boss.title : '') + '</textarea>' +
+    '<textarea class="field one" rows="1" id="bs" maxlength="90" placeholder="Ставка, можно без неё">' + esc(D.stake||'') + '</textarea>' +
     '<p class="step-p" style="font-size:13.5px;margin-top:8px">Например: «перевести другу сумму, которую жалко» или «неделя без YouTube». Только то, что правда отдашь.</p>' +
     '<button class="btn" data-a="saveBoss">Вызов принят</button>');
 }
@@ -684,7 +694,7 @@ function saveBoss(){
   save(); closeSheet(); render(); toast('Босс назначен на 7 дней');
 }
 function bossHit(){
-  sheet('<div class="cap">Удар по боссу</div><h1 class="step-h">' + g('Что сделал сегодня?', 'Что сделала сегодня?', 'Какой шаг сегодня?') + '</h1><input class="field" id="bh" maxlength="90" placeholder="' + g('Нашёл номер, написал первую фразу…', 'Нашла номер, написала первую фразу…', 'Номер найден, первая фраза написана…') + '"><button class="btn" data-a="saveHit">Засчитать удар</button>');
+  sheet('<div class="cap">Удар по боссу</div><h1 class="step-h">' + g('Что сделал сегодня?', 'Что сделала сегодня?', 'Какой шаг сегодня?') + '</h1><textarea class="field one" rows="1" id="bh" maxlength="90" placeholder="Одной фразой"></textarea><button class="btn" data-a="saveHit">Засчитать удар</button>');
 }
 function saveHit(){
   const t = $('#bh').value.trim() || 'удар';
@@ -717,7 +727,7 @@ function vDream(){
 }
 function editText(title, sub, value, onSave, area, ph){
   sheet('<h1 class="step-h">' + esc(title) + '</h1>' + (sub ? '<p class="step-p">' + esc(sub) + '</p>' : '') +
-    (area ? '<textarea class="field" id="et" placeholder="'+esc(ph||'')+'">' + esc(value||'') + '</textarea>' : '<input class="field" id="et" placeholder="'+esc(ph||'')+'" value="' + esc(value||'') + '">') +
+    (area ? '<textarea class="field" id="et" placeholder="'+esc(ph||'')+'">' + esc(value||'') + '</textarea>' : '<textarea class="field one" rows="1" id="et" placeholder="'+esc(ph||'')+'">' + esc(value||'') + '</textarea>') +
     '<button class="btn" data-a="saveText">Сохранить</button>');
   window.__saveText = () => { onSave($('#et').value.trim()); save(); closeSheet(); render(); };
 }
@@ -831,7 +841,7 @@ function settings(){
     '<button class="opt'+(s.notify?' sel':'')+'" style="width:100%;margin-top:16px" data-a="toggleNotify"><small>Уведомления</small>' + notifyText(s.notify) + '</button>' +
     '<h1 class="step-h" style="margin-top:28px">ИИ</h1>' +
     '<p class="step-p">' + (hasAI() ? 'Подключён. Письма, обещания и разборы пишет ИИ.' : 'Без ключа письма собираются из твоих же слов. С ключом их пишет ИИ: каждый раз по-новому и по твоим реальным делам.') + '</p>' +
-    '<input class="field" id="sk" inputmode="text" placeholder="' + (hasAI() ? 'Новый ключ (если нужно заменить)' : 'Вставь API-ключ Claude: sk-ant-…') + '" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+    '<input class="field" id="sk" inputmode="text" placeholder="' + (hasAI() ? 'Новый ключ (если нужно заменить)' : 'Ключ Claude: sk-ant-…') + '" autocomplete="off" autocapitalize="off" spellcheck="false">' +
     '<p class="step-p" style="font-size:13.5px;margin-top:8px">Ключ хранится только на этом телефоне. Создаётся на platform.claude.com → API Keys. Оплата по факту, обычно меньше 1–2 $ в месяц.</p>' +
     (hasAI() ? '<button class="link" data-a="dropKey">Отключить ИИ</button>' : '') +
     (window.OTA ? OTA.html() : '') +
@@ -895,9 +905,9 @@ function onboarding(step){
     hydrate($('#over'));
   } else if (step === 4){
     over(dots(4,N) + '<h1 class="step-h">Цель на 30 дней</h1><p class="step-p">Через 30 дней приложение покажет: ' + g('что ты обещал и что сделал на самом деле', 'что ты обещала и что сделала на самом деле', 'какое было обещание и что сделано на самом деле') + '.</p>' +
-      '<input class="field" id="obm" maxlength="120" placeholder="Через 30 дней я…" value="' + esc(D.month.promise||'') + '">' +
+      '<textarea class="field one" rows="1" id="obm" maxlength="120" placeholder="Через 30 дней я…">' + esc(D.month.promise||'') + '</textarea>' +
       '<h1 class="step-h" style="margin-top:30px;font-size:22px">Награды для случайного бонуса</h1><p class="step-p">Иногда после «' + keptWord() + '» выпадает одна из них. Через запятую.</p>' +
-      '<input class="field" id="obr" value="' + esc(D.rewards.join(', ')) + '">' +
+      '<textarea class="field one" rows="1" id="obr">' + esc(D.rewards.join(', ')) + '</textarea>' +
       '<button class="btn" data-a="ob" data-s="5">Дальше</button>' + obYard(3));
   } else if (step === 5){
     over(dots(5,N) + '<h1 class="step-h">Время</h1><p class="step-p">Утром придёт письмо, вечером короткое «' + keptAsk() + '». Больше ничего.</p>' +

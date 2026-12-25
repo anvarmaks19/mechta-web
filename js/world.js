@@ -139,7 +139,16 @@ function flock(n, rise){
 let stop = false;
 const paused = () => stop || document.hidden;
 function sync(){ root && root.classList.toggle('w-pause', paused()); }
-function say(e, id){ const b = root.querySelector('.act [data-id=' + (id || 'h0') + ']'); if (!b) return; root.querySelectorAll('.w-say').forEach(x => x.remove()); const s = document.createElement('u'); s.className = 'w-say'; s.textContent = e; if (id) s.style.bottom = (10 - ART[kindOf(id)][0][1]) + 'px'; b.appendChild(s); setTimeout(() => s.remove(), 1900); }
+/* реплика: поверх экрана, у головы говорящего, целиком внутри экрана */
+function say(e, id){
+  const b = root.querySelector('.act [data-id=' + (id || 'h0') + ']'); if (!b) return;
+  document.querySelectorAll('.w-say').forEach(x => x.remove());
+  const s = document.createElement('u'), i = b.querySelector('.w-in') || b, r = i.getBoundingClientRect(), W = innerWidth;
+  s.className = 'w-say'; s.textContent = e; document.body.appendChild(s);
+  const w = s.offsetWidth / 2 + 12, c = Math.min(Math.max(r.left + r.width / 2, w), W - w), top = r.top + (id ? 0 : r.height * .3) - s.offsetHeight - 6;
+  s.style.left = c + 'px'; s.style.top = Math.max(60, top) + 'px';
+  setTimeout(() => s.remove(), 1900);
+}
 const kindOf = id => { const q = YARD.find(q => 'y' + q.n === id); return q ? q.k : ''; };
 /* салют: плоские лучи, без свечения */
 function firework(x, y, k){
@@ -167,7 +176,7 @@ const World = {
     root.style.setProperty('--cam', i);
     ['today', 'dream', 'path'].forEach(s => el[s].classList.toggle('act', s === t));
   },
-  scroll(y){ if (root) root.style.transform = y ? 'translate3d(0,' + (-y * .62).toFixed(1) + 'px,0)' : ''; },
+  scroll(y){ if (y > 20) document.querySelectorAll('.w-say').forEach(x => x.remove()); if (root) root.style.transform = y ? 'translate3d(0,' + (-y * .62).toFixed(1) + 'px,0)' : ''; },
   /* после «сдержал»: кольца света от солнца, птицы, герой радуется, новая вещь падает во двор */
   celebrate(){
     if (!el.near) return;

@@ -310,12 +310,12 @@ function compose(ctx, body, hook){
 }
 function cleanOption(o, ctx){
   if (!o || typeof o !== 'object') return null;
-  const t = cut(str(o.t).replace(EMOJI,''), 110);
+  const t = cut(str(o.t).replace(EMOJI,''), 170);
   if (!t || avoidRe(ctx).test(t)) return null;
   let ifThen = str(o.ifThen || o.if || '').replace(EMOJI,'');
   if (ifThen && !/^если(?![а-яё])/i.test(ifThen)) ifThen = 'Если ' + lc1(ifThen);
   if (ifThen && !/,\s*то(?![а-яё])/i.test(ifThen)) ifThen = '';
-  return {k: cut(str(o.k), 24) || 'Сегодня', t: uc1(t), mini: cut(str(o.mini), 70), ifThen: cut(ifThen, 140)};
+  return {k: cut(str(o.k), 24) || 'Сегодня', t: uc1(t), mini: cut(str(o.mini), 110), ifThen: cut(ifThen, 200)};
 }
 function fixOptions(ctx, opts){
   let o = (Array.isArray(opts) ? opts : []).map(x => cleanOption(x, ctx)).filter(Boolean);
@@ -361,16 +361,16 @@ function offlineOptions(ctx){
   const when = late ? 'до 23:00' : 'до 19:00';
   const n = ctx.seed;
   if (ctx.boss && !ctx.boss.hitToday){
-    const b = cut(ctx.boss.title, 50);
+    const b = cut(ctx.boss.title, 90);
     add({k:'Удар по боссу', t: late ? '10 минут подготовить ' + Q(lc1(b)) + ': выписать, что нужно' : (ctx.boss.near ? '30' : '15') + ' минут на босса: ' + Q(lc1(b)), mini:'Открыть, найти, написать первую фразу',
       ifThen:'Если рука потянется отложить, то ставлю таймер на 2 минуты и делаю только первый шаг'});
   }
   const y = ctx.yesterday;
   if (y && y.status === 'fail'){
-    add({k:'Вчерашнее, меньше', t: y.mini ? uc1(trimEnd(y.mini)) : '10 минут на ' + Q(cut(y.promise, 50)), mini:'Засечь 2 минуты и начать',
+    add({k:'Вчерашнее, меньше', t: y.mini ? uc1(trimEnd(y.mini)) : '10 минут на ' + Q(cut(y.promise, 110)), mini:'Засечь 2 минуты и начать',
       ifThen:'Если ' + when + ' дело ещё не начато, то делаю 2-минутную версию прямо тогда'});
   }
-  const goal = ctx.month.goal ? cut(ctx.month.goal, 60) : '';
+  const goal = ctx.month.goal ? cut(ctx.month.goal, 120) : '';
   const small = ctx.genre === 'return' || ctx.genre === 'honest';
   if (goal) add({k:'Цель месяца', t:'20 минут на цель месяца: ' + Q(lc1(goal)), mini:'Записать следующий шаг к ней', ifThen:'Если ' + (late ? 'сил уже нет' : 'вечером не будет сил') + ', то делаю 2 минуты сразу и засчитываю'});
   /* универсальные сферы; порядок подстраивается под слова из мечты */

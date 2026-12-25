@@ -65,7 +65,7 @@ function clean(j){
     place: one(j.place, PLACES, 'road'), time: one(j.time, TIMES, 'day'), weather: one(j.weather, WEATHER, 'clear'),
     pose: one(j.pose, POSES, 'stand'), hold: one(j.hold, HOLD, 'none'), x: num(j.x, 25, 75, 46), friend: !!j.friend,
     props: (Array.isArray(j.props) ? j.props : []).map(p => typeof p === 'string' ? {n:p, x:80} : p).filter(p => p && PROPS.indexOf(p.n) >= 0).slice(0, 4).map(p => ({n:p.n, x:num(p.x, 4, 96, 80)})),
-    line: text(j.line, 90)
+    line: text(j.line, 170)
   };
   if (j.draw && typeof j.draw === 'object'){
     const sh = (Array.isArray(j.draw.shapes) ? j.draw.shapes : []).slice(0, 16).map(shape).filter(Boolean);
@@ -160,24 +160,26 @@ const POSE = {
   sleep:  {a:[[2,2],[0,0],[-3,-3],[0,0],[6,6],[0,0],[-6,-6],[0,0]], l:0, t:3, lie:1}
 };
 function person(o){
-  const p = POSE[o.pose] || POSE.stand, skin = '#E9B48C', skin2 = '#D39C75', hair = o.hair || '#2C2230', legs = o.legs || '#2B3A55', legs2 = '#223049', sh = o.shirt, w = o.f ? 21 : 25;
+  const p = POSE[o.pose] || POSE.stand, skin = '#E9B48C', skin2 = '#D39C75', hair = o.hair || '#2C2230', legs = o.legs || '#2B3A55', legs2 = '#223049', sh = o.shirt, w = o.f ? 20 : 25;
   const T = 'animation-duration:' + p.t + 's';
   const j = (i, inner) => '<g class="lv-j" style="--a:' + p.a[i][0] + 'deg;--b:' + p.a[i][1] + 'deg;' + T + '">' + inner + '</g>';
   const limb = (i, L, c1, c2, w1, end, over) => j(i, LN('M0 0V' + L, c1, w1) + AT(0, L, 1, j(i + 1, LN('M0 0V' + (L - 3), c2, w1 - 1.5) + AT(0, L - 3, 1, end || '')))) + (over || '');
   const shoe = '<path d="M-7 -5h13c8 0 13 5 13 11H-7z" fill="' + COL.paper + '"/>';
   const hand = c => C(0, 0, 6, c);
   const head = o.f
-    ? PT('M-21 -8C-24 20 -20 30 -14 36L16 36C22 26 20 4 18 -8z', hair) + C(0, 0, 18, skin) + PT('M-20 2C-22 -26 16 -30 20 -4C10 -4 0 -8 -4 -14C-8 -6 -14 0 -20 2z', hair)
+    ? PT('M-19 -8C-32 10 -25 34 -31 58C-22 65 -9 63 -5 52C0 40 5 32 9 22C17 14 19 2 18 -8z', hair) + C(0, 0, 18, skin) + PT('M-20 2C-22 -26 16 -30 20 -4C10 -4 0 -8 -4 -14C-8 -6 -14 0 -20 2z', hair)
     : C(0, 0, 18, skin) + PT('M-19 2C-24 -24 14 -30 19 -5C8 -4 -2 -8 -6 -11C-8 -4 -12 2 -19 2z', hair);
-  const face = o.pose === 'sleep' ? LN('M5 1H12', '#2C2230', 2) : C(9, -1, 2.1, '#2C2230') + LN(o.pose === 'cheer' ? 'M5 7C8 12 13 11 14 7' : 'M7 8C9 10 12 10 14 8', '#A85F48', 2.2);
+  const face = o.pose === 'sleep' ? LN('M5 1H12', '#2C2230', 2) : C(9, -1, 2.1, '#2C2230') + (o.f ? LN('M9 -3L14 -6', '#2C2230', 1.8) : '') + LN(o.pose === 'cheer' ? 'M5 7C8 12 13 11 14 7' : 'M7 8C9 10 12 10 14 8', '#A85F48', 2.2);
   const front = o.hold && o.hold !== 'none' && o.hold !== 'box' ? '<g transform="rotate(' + (o.pose === 'swing' ? 0 : o.pose === 'phone' ? 170 : o.pose === 'lift' ? 0 : -((p.a[6][0] + p.a[7][0] + p.l))) + ')">' + held(o.hold) + '</g>' : '';
   const box = o.hold === 'box' ? AT(44, -56, 1, held('box')) : '';
   const body = '<g transform="rotate(' + (-p.l) + ')">' +
     AT(0, -72, 1, limb(4, 36, sh, skin2, 13, hand(skin2))) +
-    '<path d="M' + (-w + 7) + ' -70C' + (-w + 7) + ' -86 ' + (w - 7) + ' -86 ' + (w - 7) + ' -70L' + (o.f ? 15 : 14) + ' 6H-' + (o.f ? 15 : 14) + 'z" fill="' + sh + '" stroke="' + sh + '" stroke-width="8" stroke-linejoin="round"/>' +
+    (o.f ? '<path d="M-12 -72C-12 -84 12 -84 12 -72C15 -58 11 -46 9 -36C12 -24 15 -10 16 4H-16C-15 -10 -12 -24 -9 -36C-11 -46 -15 -58 -12 -72z" fill="' + sh + '" stroke="' + sh + '" stroke-width="8" stroke-linejoin="round"/>' : '<path d="M' + (-w + 7) + ' -70C' + (-w + 7) + ' -86 ' + (w - 7) + ' -86 ' + (w - 7) + ' -70L14 6H-14z" fill="' + sh + '" stroke="' + sh + '" stroke-width="8" stroke-linejoin="round"/>') +
     R(-5.5, -96, 11, 18, skin2, 5) + AT(2, -108, 1, MV('lv-nod', head + face)) + box +
     AT(0, -72, 1, limb(6, 36, sh, skin, 13, hand(skin) + front)) + '</g>';
-  const inner = limb(0, 50, legs2, legs2, 16, shoe) + limb(2, 50, legs, legs, 16, shoe) + body;
+  /* платье: половинка подола на каждой ноге, поэтому он шагает и садится вместе с ней */
+  const skirt = i => o.f ? j(i, '<path d="M-15 -6H15L21 37H-21z" fill="' + sh + '" stroke="' + sh + '" stroke-width="6" stroke-linejoin="round"/>') : '';
+  const inner = limb(0, 50, legs2, legs2, o.f ? 12 : 16, shoe, skirt(0)) + limb(2, 50, legs, legs, o.f ? 12 : 16, shoe, skirt(2)) + body;
   if (p.lie) return AT(-60, -78, 1, '<g transform="rotate(-78)">' + head + face + '</g>') + MV('lv-breathe', PT('M-40 -36C-36 -76 -8 -84 26 -76C58 -70 88 -60 96 -36z', COL.sky), 'animation-duration:3s') + MV('lv-bob', LN('M-30 -128h12l-12 14h12M-8 -152h16l-16 18h16', '#fff', 3.4, ' opacity=".75"'));
   const chair = p.seat ? R(-26, 8, 58, 9, COL.wood, 3) + R(-30, -52, 8, 68, COL.wood, 3) + R(-24, 14, 7, 85, '#7B5236') + R(22, 14, 7, 85, '#7B5236') : '';
   const bob = p.hop ? 'lv-hop' : p.go ? 'lv-step' : 'lv-breathe';
@@ -477,7 +479,7 @@ async function watch(m, box){
         if (s.t === 'boss') return {d:5200, h: svg(bossScene(s.b), {key:'boss'}) + cap('Босс повержен · ' + human(s.b.won), s.b.title)};
         if (s.t === 'end') return {d:8500, h: cityFinale(total, all.map(k => +k.slice(8))) + '<div class="lv-tt lv-end"><h1>' + all.length + ' из ' + total + '</h1><p>' + esc(mv.end) + '</p></div>'};
         const d = D.days[s.k], v = d.proof && d.proof.type === 'voice' ? d.proof : null, sc = sceneOf(s.k);
-        return {d: photo[s.k] ? 6600 : 5400, v, h: svg(sc, {key:s.k}) + (photo[s.k] ? '<div class="lv-pic"><img src="' + esc(photo[s.k]) + '" alt=""></div>' : '') + cap(human(s.k) + (v ? ' · твой голос' : ''), v && v.text ? text(v.text, 150) : (sc.line || d.promise))};
+        return {d: photo[s.k] ? 6600 : 5400, v, h: svg(sc, {key:s.k}) + (photo[s.k] ? '<div class="lv-pic"><img src="' + esc(photo[s.k]) + '" alt=""></div>' : '') + cap(human(s.k) + (v ? ' · твой голос' : ''), v && v.text ? text(v.text, 200) : (sc.line && !/…$/.test(sc.line) ? sc.line : d.promise))};
       };
       next = () => {
         i++; const my = ++tok; if (i >= scenes.length) return end();
