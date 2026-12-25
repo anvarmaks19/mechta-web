@@ -67,13 +67,16 @@ const oldM4 = (S.m4 && typeof S.m4 === 'object' && !Array.isArray(S.m4)) ? S.m4 
 const hadGender = 'gender' in oldM4;
 S.m4 = Object.assign(fresh(), (S.m4 && typeof S.m4 === 'object' && !Array.isArray(S.m4)) ? S.m4 : {});
 const D = S.m4;
-['film','bossLog','months','rewards'].forEach(k => { if (!Array.isArray(D[k])) D[k] = []; });
-if (window.Film) Film.migrate(D);
-if (!D.days || typeof D.days !== 'object' || Array.isArray(D.days)) D.days = {};
-if (D.boss && typeof D.boss !== 'object') D.boss = null;
-if (D.boss && !Array.isArray(D.boss.hits)) D.boss.hits = [];
-if (D.boss && !D.boss.since) D.boss.since = today();
-D.kept = +D.kept || 0;
+function sane(){
+  ['film','bossLog','months','rewards'].forEach(k => { if (!Array.isArray(D[k])) D[k] = []; });
+  if (window.Film) Film.migrate(D);
+  if (!D.days || typeof D.days !== 'object' || Array.isArray(D.days)) D.days = {};
+  if (D.boss && typeof D.boss !== 'object') D.boss = null;
+  if (D.boss && !Array.isArray(D.boss.hits)) D.boss.hits = [];
+  if (D.boss && !D.boss.since) D.boss.since = today();
+  D.kept = +D.kept || 0;
+}
+sane();
 /* имя и род: в данных до Мечты 5 их нет — это данные первого владельца, оставляем ему прежнее имя и мужской род */
 let migratedName = false;
 if (D.onb && !(typeof D.name === 'string' && D.name.trim())){
@@ -97,6 +100,18 @@ if (!D.month.start) D.month.start = today();
 if (!D.dream && Array.isArray(S.goals) && S.goals.length){
   const t = S.goals.filter(g => !g.archived).map(g => g.title).filter(Boolean).slice(0,4);
   if (t.length) D.dreamHint = 'Мои цели из прошлой версии: ' + t.join(', ') + '.';
+}
+/* восстановление из копии: объекты S и D остаются теми же, меняется содержимое */
+function replace(data){
+  Object.keys(D).forEach(k => { delete D[k]; }); Object.assign(D, fresh(), data.m4);
+  Object.keys(S).forEach(k => { if (k !== 'm4') delete S[k]; }); Object.keys(data).forEach(k => { if (k !== 'm4' && k !== '__proto__') S[k] = data[k]; });
+  sane(); if (typeof D.name !== 'string') D.name = ''; if (D.gender !== 'm' && D.gender !== 'f') D.gender = '';
+  if (!Array.isArray(D.avoid)) D.avoid = [];
+  D.settings = Object.assign(fresh().settings, (D.settings && typeof D.settings === 'object') ? D.settings : {});
+  if (!D.month || typeof D.month !== 'object') D.month = {start:today(), promise:''}; if (!D.month.start) D.month.start = today();
+  Object.keys(D.days).forEach(k => { if (!/^\d{4}-\d\d-\d\d$/.test(k) || !D.days[k] || typeof D.days[k] !== 'object') delete D.days[k]; });
+  Object.keys(urlCache).forEach(k => { delete urlCache[k]; });
+  tab = 'today'; shownTab = ''; worldPhoto = null;
 }
 let saveT = 0;
 function save(){
@@ -210,6 +225,9 @@ function planNotifications(){
     }
     if (td.promise && td.kept == null) items.push({id:'e-'+t, at:at(t, D.settings.evening), title:g('Сдержал обещание?', 'Сдержала обещание?', 'Как там обещание?'), body:td.promise});
     else if (!td.promise) items.push({id:'e-'+t, at:at(t, D.settings.evening), title:'Ещё не поздно', body:'Одно маленькое обещание на вечер тоже считается.'});
+    /* 31 декабря в семь вечера: фильм года готов */
+    const ye = new Date().getFullYear() + '-12-31';
+    if (between(t, ye) < 7 && window.Live && Live.monthDays(ye.slice(0, 4)).length) items.push({id:'y-'+ye, at:at(ye, '19:00'), title:'Итоги года готовы', body:'Твой ' + ye.slice(0, 4) + ' одним мультфильмом. Две минуты до праздника.'});
     const soon = Date.now() + 30000;
     post({type:'notify', items: items.filter(it => it.at > soon && !(td.promise && it.id === 'm-'+t))});
   }, 300);
@@ -315,7 +333,7 @@ function vToday(){
   const grow = '<div class="card grow" style="--sc:var(--sun)"><div class="cap">Твой двор</div>' + '<div style="margin-top:14px">' + tally(n, freshTally) + '</div></div>';
   freshTally = false;
 
-  let html = '';
+  let html = window.Guide ? Guide.start() : '';
   if (!d.promise){
     html += '<div class="card focus" style="--sc:var(--sun)"><div class="cap">' + (h < 5 ? 'Ночь' : h < 12 ? 'Утро' : h < 18 ? 'День' : 'Вечер') + ' · 2 минуты</div><h2>Фильм, письмо из будущего и одно обещание</h2>' +
       '<p>Минута твоей мечты, короткое письмо и одно дело на сегодня. Больше ничего.</p>' +
@@ -353,7 +371,9 @@ function vToday(){
     html += '<div class="card" data-a="readLetter" style="--sc:var(--skyb)"><div class="cap">Письмо от тебя через год</div><div class="letter-text clip" style="margin-top:12px">' + esc(d.letter) + '</div>' +
       '<div class="links"><span class="link">Прочитать целиком</span></div></div>';
   }
+  if (window.Plus) html += Plus.yearCard('today');
   html += grow + bossCard();
+  if (window.Plus) html += Plus.backupCard();
   const wk = weekDue(); if (wk) html += '<div class="card hot" style="--sc:var(--skyb)"><div class="cap">Неделя</div><h2>Итоги недели готовы</h2><p>Твои фото, голосовые и счёт за 7 дней.</p><button class="btn" data-a="tab" data-v="path" style="--sc:var(--skyb)">Открыть</button></div>';
   if (between(D.month.start, t) >= 29) html += '<div class="card hot" style="--sc:var(--leaf)"><div class="cap">30 дней</div><h2>Отчёт месяца готов</h2><p>' + g('Что ты обещал себе 30 дней назад и что сделал на самом деле.', 'Что ты обещала себе 30 дней назад и что сделала на самом деле.', 'Обещание себе 30 дней назад и то, что сделано на самом деле.') + '</p><button class="btn" data-a="monthReport" style="--sc:var(--leaf)">Открыть отчёт</button></div>';
   return hero(top) + land(html);
@@ -718,7 +738,8 @@ function bossLost(){
 function vDream(){
   const top = '<div class="top"><div class="date">Твоя мечта</div></div><h1 class="hello">Жизнь через год, <em>как будто она уже есть</em></h1>' +
     '<button class="playbtn" data-a="' + (filmFrames().length ? 'filmOnly' : 'fmAdd') + '" data-v="future" aria-label="Смотреть фильм мечты"><span>' + PLAY + '</span></button>';
-  let h = '<div class="card focus" data-a="editDream" style="--sc:var(--sun)"><div class="cap">Как ты живёшь</div><div class="dream-text' + (String(D.dream || '').length > 170 ? ' long' : '') + '">' + esc(D.dream || 'Пока пусто. Нажми и напиши пару фраз в настоящем времени.') + '</div><div class="links"><span class="link">Изменить</span></div></div>';
+  let h = (window.Guide ? Guide.tip('dream') : '') + '<div class="card focus" data-a="editDream" style="--sc:var(--sun)"><div class="cap">Как ты живёшь</div><div class="dream-text' + (String(D.dream || '').length > 170 ? ' long' : '') + '">' + esc(D.dream || 'Пока пусто. Нажми и напиши пару фраз в настоящем времени.') + '</div><div class="links"><span class="link">Изменить</span></div></div>';
+  if (window.Plus) h += Plus.moneyCard();
   h += '<div class="sec">Фильм мечты</div><p class="soft" style="font-size:15px;line-height:1.45;margin:8px 4px 0">Где ты сейчас, момент решения и жизнь через год. До 4 фото в кадре, фраза и твой голос.</p>';
   h += window.Film ? '<div class="card film-ed">' + Film.editorHTML(D) + '</div>' : '';
   h += '<div class="sec">Цель на 30 дней</div><div class="card" data-a="editMonth" style="--sc:var(--leaf)"><div class="cap">Отчёт ' + human(addDays(D.month.start, 29)) + '</div><p style="margin-top:10px">' + (D.month.promise ? '<b>' + esc(D.month.promise) + '</b>' : 'Не задана. Нажми, чтобы задать.') + '</p></div>';
@@ -755,7 +776,8 @@ function vPath(){
   Object.keys(D.days).sort().reverse().forEach(k => { const p = D.days[k].proof; if (!p) return; (p.type === 'photo' ? photos : voices).push(Object.assign({k}, p)); });
   const wPhotos = photos.filter(p => ks.includes(p.k)), wVoices = voices.filter(p => ks.includes(p.k));
   const ms = window.Live ? Live.monthKeys() : [];
-  let h = ms.length ? Live.monthCard(ms[0]) + (ms.length > 1 ? '<div class="links" style="flex-wrap:wrap;margin:0 2px 14px">' + ms.slice(1, 7).map(m => '<button class="link" data-a="lvWatch" data-v="' + m + '">Фильм: ' + MONTHS_N[+m.slice(5)-1] + '</button>').join('') + '</div>' : '') : '';
+  let h = (window.Guide ? Guide.tip('path') : '') + (window.Plus ? Plus.yearCard('path') : '');
+  h += ms.length ? Live.monthCard(ms[0]) + (ms.length > 1 ? '<div class="links" style="flex-wrap:wrap;margin:0 2px 14px">' + ms.slice(1, 7).map(m => '<button class="link" data-a="lvWatch" data-v="' + m + '">Фильм: ' + MONTHS_N[+m.slice(5)-1] + '</button>').join('') + '</div>' : '') : '';
   h += '<div class="card" style="--sc:var(--coral)"><div class="cap">Голосовые за неделю</div>' + (wVoices.length ? wVoices.map(v => '<div class="voice"><button class="pbtn" data-a="play" data-f="'+esc(v.file)+'">'+PLAY+'</button><div><div class="d">'+human(v.k)+'</div><div class="t">'+esc(v.text||'Голосовая заметка')+'</div></div></div>').join('') + (wVoices.length > 1 ? '<button class="btn ghost" data-a="playAll">Слушать подряд</button>' : '') : '<p style="margin-top:8px">Пока пусто. Вечером после «' + keptWord() + '» запиши 15 секунд.</p>') + '</div>';
   if (wPhotos.length) h += '<div class="card" style="--sc:var(--skyb)"><div class="cap">Фото за неделю</div><div class="thumbs">' + wPhotos.map(p => '<div class="ph" data-img="'+esc(p.file)+'"></div>').join('') + '</div></div>';
   h += '<div class="card hot" style="--sc:var(--skyb)"><div class="cap">Разбор недели</div>' + (D.review && D.review.k === today() ? '<div class="letter-text" style="margin-top:12px;font-size:16px">' + esc(D.review.t) + '</div>' : '<p style="margin-top:8px">' + (hasAI() ? 'ИИ посмотрит на обещания и голосовые и честно скажет, что работает, а что нет.' : 'Подключи ИИ в настройках, и здесь будет честный разбор недели.') + '</p>' + (hasAI() ? '<button class="btn" data-a="review" style="--sc:var(--skyb)">Разобрать неделю</button>' : '')) +
@@ -844,7 +866,7 @@ function settings(){
     '<input class="field" id="sk" inputmode="text" placeholder="' + (hasAI() ? 'Новый ключ (если нужно заменить)' : 'Ключ Claude: sk-ant-…') + '" autocomplete="off" autocapitalize="off" spellcheck="false">' +
     '<p class="step-p" style="font-size:13.5px;margin-top:8px">Ключ хранится только на этом телефоне. Создаётся на platform.claude.com → API Keys. Оплата по факту, обычно меньше 1–2 $ в месяц.</p>' +
     (hasAI() ? '<button class="link" data-a="dropKey">Отключить ИИ</button>' : '') +
-    (window.OTA ? OTA.html() : '') +
+    (window.Guide ? '<button class="btn ghost" data-a="gdHow" style="margin-top:24px">Как тут всё устроено</button>' : '') + (window.Plus ? Plus.backupHTML() : '') + (window.OTA ? OTA.html() : '') +
     '<button class="btn" data-a="saveSettings">Сохранить</button>');
   window.OTA && OTA.mount($('#sbox'));
 }
@@ -881,7 +903,7 @@ function onboarding(step){
       '<p class="step-p">Так будут подписаны твои письма из будущего.</p>' +
       '<input class="field" id="obn" maxlength="30" placeholder="Имя" autocomplete="given-name" value="' + esc(D.name || '') + '">' +
       '<p class="step-p" style="font-size:13.5px;margin-top:18px">Как к тебе обращаться? Можно не выбирать.</p>' + genderPick(D.gender, 'obG') +
-      '<button class="btn" data-a="ob" data-s="1">Дальше</button>' + obYard(1));
+      '<button class="btn" data-a="ob" data-s="1">Дальше</button>' + (window.Plus && !D.onb ? '<button class="link" data-a="bkPick" style="width:100%;color:inherit">Есть копия? Восстановить</button>' : '') + obYard(1));
   } else if (step === 1){
     over(dots(1,N) + '<div class="kick">' + esc(nameOf()) + ', каждое утро письмо от тебя через год</div>' +
       '<p class="step-p" style="margin-top:16px">Фильм твоей мечты, одно обещание в день и счёт, который только растёт. Настройка займёт 5 минут, всё можно поменять потом.</p>' +
@@ -1015,6 +1037,8 @@ const act = {
   ob: el => obSave(+el.dataset.s),
 };
 function refreshFilmEditor(){ if (!$('#over').hidden && $('#obf')) { onboarding(3); } else render(); }
+if (window.Guide) Object.assign(act, Guide.init({D, act, esc, today, g, keptWord, save, sheet, closeSheet, over, closeOver, render, toast, haptic, view, setTab: t => { tab = t; render(); }}));
+if (window.Plus) Object.assign(act, Plus.init({D, S, esc, plural, between, addDays, parse, today, human, g, nameOf, save, sheet, closeSheet, over, closeOver, render, toast, haptic, audio:A, view, call, post, NATIVE, replace, editText: (...a) => editText(...a)}));
 if (window.Live){
   Live.init({D, save, ask, hasAI, fileUrl, playVoice, stopVoice, haptic, audio: A});
   setTimeout(() => { if (hasAI()) Live.drawMissing(); }, 9000);   // прошлые дни, которые ещё не нарисованы, понемногу

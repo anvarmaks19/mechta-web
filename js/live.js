@@ -395,9 +395,11 @@ function ensureDay(k, now){ const d = H.D.days[k]; if (!isKept(d)) return; if (!
 
 /* ---------- месяц ---------- */
 const mk = k => String(k).slice(0, 7);
-const monthDays = m => Object.keys(H.D.days).filter(k => mk(k) === m && isKept(H.D.days[k])).sort();
+/* m — месяц «2026-12» или целый год «2026» */
+const isYear = m => String(m).length === 4;
+const monthDays = m => Object.keys(H.D.days).filter(k => k.startsWith(m) && isKept(H.D.days[k])).sort();
 const monthKeys = () => Array.from(new Set(Object.keys(H.D.days).filter(k => isKept(H.D.days[k])).map(mk))).sort().reverse();
-const mName = m => MON[+m.slice(5) - 1];
+const mName = m => isYear(m) ? m + ' год' : MON[+m.slice(5) - 1];
 function choose(ks, max){
   if (ks.length <= max) return ks;
   const must = new Set([ks[0], ks[ks.length - 1]]);
@@ -405,10 +407,11 @@ function choose(ks, max){
   for (let i = 0; must.size < max && i < max * 3; i++) must.add(ks[Math.floor(i * ks.length / (max * 3))]);
   return Array.from(must).sort().slice(0, max);
 }
-const bossesOf = m => (H.D.bossLog || []).filter(b => b && b.won && mk(b.won) === m);
+const bossesOf = m => (H.D.bossLog || []).filter(b => b && b.won && String(b.won).startsWith(m));
 function monthSig(m){ return hash(monthDays(m).map(k => { const s = H.D.days[k].scene; return k + (s && s.src === 'ai' ? 'a' : ''); }).join() + '|' + bossesOf(m).map(b => b.title).join()).toString(36); }
 function offlineMovie(m){
   const n = monthDays(m).length, h = hash(m + n);
+  if (isYear(m)) return {title:'Мой ' + m, open: H.D.word && H.D.word[m] ? 'Слово, с которого всё началось: ' + text(H.D.word[m], 120) : 'Первое сдержанное слово: ' + human(monthDays(m)[0]).replace(' ', '\u00a0') + '.', end:'Каждое окно зажжено одним сдержанным словом.', src:'off'};
   return {title: [cap1(mName(m)) + ', который был', 'Мой ' + mName(m), 'Не на словах'][h % 3],
     open: 'Не мечта, а то, что сделано. ' + n + ' ' + plural(n, 'обещание', 'обещания', 'обещаний') + ' себе.', end: ['Каждое окно зажжено одним сдержанным словом.', 'Столько света из маленьких дел.'][h % 2], src:'off'};
 }
@@ -417,9 +420,9 @@ async function script(m){
   const cur = D.movies[m]; if (cur && cur.sig === sig && cur.src === 'ai') return cur;
   if (!H.hasAI || !H.hasAI()) return offlineMovie(m);
   const ks = monthDays(m);
-  const sys = 'Ты сценарист короткого документального мультфильма о месяце одного человека. ' + genderLine() + ' Пишешь титры по-русски, просто и точно, как закадровый голос хорошего фильма. Найди в делах месяца сюжет: с чего началось, что менялось, к чему пришло. Только факты из списка. Без пафоса, похвалы, клише, восклицательных знаков, эмодзи, кавычек и тире.';
-  const usr = 'Месяц: ' + mName(m) + '. Сдержано: ' + ks.length + '.' + (bossesOf(m).length ? ' Побеждены большие отложенные дела: ' + bossesOf(m).map(b => b.title).join('; ') + '.' : '') + (D.month && D.month.promise ? ' Цель на 30 дней: ' + String(D.month.promise).slice(0, 160) + '.' : '') +
-    '\nДни:\n' + ks.map(k => human(k) + ': ' + String(D.days[k].promise).slice(0, 110) + (D.days[k].proof && D.days[k].proof.text ? ' (сказано вечером: ' + String(D.days[k].proof.text).slice(0, 160) + ')' : '')).join('\n') +
+  const sys = 'Ты сценарист короткого документального мультфильма о ' + (isYear(m) ? 'годе' : 'месяце') + ' одного человека. ' + genderLine() + ' Пишешь титры по-русски, просто и точно, как закадровый голос хорошего фильма. Найди в этих делах сюжет: с чего началось, что менялось, к чему пришло. Только факты из списка. Без пафоса, похвалы, клише, восклицательных знаков, эмодзи, кавычек и тире.';
+  const usr = (isYear(m) ? 'Год: ' + m : 'Месяц: ' + mName(m)) + '. Сдержано: ' + ks.length + '.' + (bossesOf(m).length ? ' Побеждены большие отложенные дела: ' + bossesOf(m).map(b => b.title).join('; ') + '.' : '') + (D.month && D.month.promise ? ' Цель на 30 дней: ' + String(D.month.promise).slice(0, 160) + '.' : '') +
+    '\nДни:\n' + choose(ks, 60).map(k => human(k) + ': ' + String(D.days[k].promise).slice(0, 110) + (D.days[k].proof && D.days[k].proof.text ? ' (сказано вечером: ' + String(D.days[k].proof.text).slice(0, 160) + ')' : '')).join('\n') +
     '\n\nОтветь только JSON: {"title":"2–4 слова","open":"открывающая фраза до 14 слов","turn":"фраза на середину фильма до 12 слов, что изменилось","end":"последняя фраза до 14 слов поверх дома, где каждое сдержанное слово зажгло окно"}';
   let j = null; try { j = jsonFrom(await H.ask(sys, usr, 1500, 'low')); } catch(e){}
   const f = offlineMovie(m), src = ks.map(k => D.days[k].promise + ' ' + ((D.days[k].proof && D.days[k].proof.text) || '')).join(' ');
@@ -427,6 +430,27 @@ async function script(m){
   const r = {sig, title:text(j.title, 40), open:text(j.open, 130) || f.open, turn:text(j.turn, 120), end:text(j.end, 130) || f.end, src:'ai'};
   D.movies[m] = r; H.save && H.save();
   return r;
+}
+
+/* финал года: окно на каждый день от первого слова до 31 декабря; длинный год — 12 колонок по месяцам */
+function yearFinale(y, ks){
+  const day = k => { const p = k.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 864e5; };
+  const last = day(y + '-12-31'), a = day(ks[0]), span = last - a + 1;
+  let m;
+  if (span <= 35) m = cityFinale(span, ks.map(k => day(k) - a + 1));
+  else {
+    const P = PAL.night, x = 72, y0 = GY - 416;
+    m = backdrop({place:'street', time:'night', weather:'clear', pose:'stand'}, P, 90417) + R(x, y0, 246, 416, '#33466A', 4) + R(x - 8, y0 - 12, 262, 14, '#46608E', 3);
+    const on = new Map(ks.map((k, i) => [k.slice(5), i]));
+    for (let c = 0; c < 12; c++) for (let r = 0; r < new Date(+y, c + 1, 0).getDate(); r++){
+      const X = x + 10 + c * 19, Y = y0 + 12 + r * 12.8, i = on.get(String(c + 1).padStart(2, '0') + '-' + String(r + 1).padStart(2, '0'));
+      m += R(X, Y, 14, 9, '#1C2A44', 1); if (i != null) m += R(X, Y, 14, 9, COL.honey, 1, ' class="lv-lit" style="animation-delay:' + (.7 + i * Math.min(.3, 4 / ks.length)).toFixed(2) + 's"');
+    }
+    m = '<svg class="lv-svg" viewBox="0 0 390 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + m + AT(344, GY + 16, .74, person({pose:'cheer', shirt:SHIRTS[0], f:H.D.gender === 'f'})) + '</svg>';
+  }
+  const col = ['#FFD466','#FF7A5C','#7CC8FF','#FFF3BF','#5CCB86'];
+  const fw = [[62, 150, 1, 1.4], [330, 120, .8, 2.3], [196, 84, 1.1, 3.1], [340, 236, .7, 4], [40, 262, .7, 3.6]].map((q, n) => '<g transform="translate(' + q[0] + ' ' + q[1] + ') scale(' + q[2] + ')"><g class="lv-fw" style="animation-delay:' + q[3] + 's">' + [0,1].map(r => Array.from({length:12}, (_, i) => '<g transform="rotate(' + (i * 30 + r * 15) + ')">' + R(-2, r ? -32 : -58, 4, 13, col[(i % 2 + r * 2 + n) % 5], 2) + '</g>').join('')).join('') + '</g></g>').join('');
+  return m.replace(/<\/svg>$/, fw + '</svg>');
 }
 
 function monthCard(m){
@@ -448,7 +472,7 @@ async function watch(m, box){
   const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) f(); }, ms); timers.add(t); };
   return new Promise(resolve => {
     const root = document.createElement('div'); root.className = 'lv' + (reduced() ? ' lv-still' : '');
-    root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Фильм месяца');
+    root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', isYear(m) ? 'Фильм года' : 'Фильм месяца');
     root.innerHTML = '<div class="lv-stage"></div><div class="lv-prog"></div><button type="button" class="lv-x" aria-label="Закрыть фильм"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button><div class="lv-wait"><p>Дорисовываю новые сцены</p><i><b></b></i></div>';
     box.innerHTML = ''; box.appendChild(root);
     const stage = root.querySelector('.lv-stage'), prog = root.querySelector('.lv-prog');
@@ -456,7 +480,7 @@ async function watch(m, box){
     P0 = end;
     let scenes = [];
     root.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('.lv-x')) return end(); if (scenes.length){ H.haptic && H.haptic('light'); next(); } });
-    const picked = choose(all, 10);
+    const yr = isYear(m), picked = choose(all, yr ? 8 : 10);
     const prep = (async () => { const miss = picked.filter(k => !(D.days[k].scene && D.days[k].scene.src === 'ai')); if (miss.length) await drawMissing(miss); return script(m); })();
     Promise.race([prep, new Promise(r => later(() => r(null), 25000))]).then(async mv => {
       if (dead) return;
@@ -464,9 +488,11 @@ async function watch(m, box){
       const photo = {};
       await Promise.all(picked.map(async k => { const p = D.days[k].proof; if (p && p.type === 'photo' && H.fileUrl) photo[k] = await H.fileUrl(p.file).catch(() => ''); }));
       if (dead) return;
-      scenes = [{t:'open'}];
+      scenes = [{t:'open'}]; if (yr) scenes.push({t:'num'});
+      const facts = yr && window.Plus ? Plus.yearFacts(m) : [];
       picked.forEach((k, n) => { if (mv.turn && picked.length >= 4 && n === Math.ceil(picked.length / 2)) scenes.push({t:'turn', k}); scenes.push({t:'day', k}); });
-      bossesOf(m).slice(-2).forEach(b => scenes.push({t:'boss', b}));
+      if (facts.length) scenes.push({t:'facts'});
+      bossesOf(m).slice(yr ? -3 : -2).forEach(b => scenes.push({t:'boss', b}));
       scenes.push({t:'end'});
       prog.innerHTML = scenes.map(() => '<i><b></b></i>').join('');
       root.classList.add('lv-on');
@@ -474,9 +500,13 @@ async function watch(m, box){
       const [yy, mm] = m.split('-').map(Number), total = new Date(yy, mm, 0).getDate();
       const cap = (small, big, cls) => '<div class="lv-cap ' + (cls || '') + '">' + (small ? '<small>' + esc(small) + '</small>' : '') + '<p class="' + (String(big).length > 60 ? 'long' : '') + '">' + esc(big) + '</p></div>';
       const draw = s => {
-        if (s.t === 'open') return {d:4600, h: svg({place:'road', time:'dawn', pose:'walk', x:46}, {key:'open'}) + '<div class="lv-tt"><small>' + esc(mName(m) + ' ' + yy) + '</small><h1>' + esc(mv.title) + '</h1><p>' + esc(mv.open) + '</p></div>'};
+        if (s.t === 'open') return {d:4600, h: svg({place:'road', time:'dawn', pose:'walk', x:46}, {key:'open'}) + '<div class="lv-tt"><small>' + esc(yr ? 'итоги года' : mName(m) + ' ' + yy) + '</small><h1>' + esc(mv.title) + '</h1><p>' + esc(mv.open) + '</p></div>'};
         if (s.t === 'turn') return {d:4200, h: svg({place:'mountain', time:'dusk', pose:'walk', x:44, weather:'wind'}, {key:'turn'}) + '<div class="lv-tt"><h1 class="s">' + esc(mv.turn) + '</h1></div>'};
         if (s.t === 'boss') return {d:5200, h: svg(bossScene(s.b), {key:'boss'}) + cap('Босс повержен · ' + human(s.b.won), s.b.title)};
+        const num = (n, t, i) => '<div style="--i:' + i + '"><b' + (String(n).length > 6 ? ' class="s"' : '') + '>' + esc(n) + '</b><span>' + esc(t) + '</span></div>';
+        if (s.t === 'num') return {d:4400, h:'<div class="lv-num one">' + num(all.length, plural(all.length, 'слово, данное себе и сдержанное', 'слова, данных себе и сдержанных', 'слов, данных себе и сдержанных'), 0) + '</div>'};
+        if (s.t === 'facts') return {d:3400 + facts.length * 1100, h:'<div class="lv-num">' + facts.map((q, i) => num(q[0], q[1], i)).join('') + '</div>'};
+        if (s.t === 'end' && yr) return {d:10000, h: yearFinale(m, all) + '<div class="lv-tt lv-end"><h1>' + (+m + 1) + ', привет</h1><p>' + esc(mv.end) + '</p></div>'};
         if (s.t === 'end') return {d:8500, h: cityFinale(total, all.map(k => +k.slice(8))) + '<div class="lv-tt lv-end"><h1>' + all.length + ' из ' + total + '</h1><p>' + esc(mv.end) + '</p></div>'};
         const d = D.days[s.k], v = d.proof && d.proof.type === 'voice' ? d.proof : null, sc = sceneOf(s.k);
         return {d: photo[s.k] ? 6600 : 5400, v, h: svg(sc, {key:s.k}) + (photo[s.k] ? '<div class="lv-pic"><img src="' + esc(photo[s.k]) + '" alt=""></div>' : '') + cap(human(s.k) + (v ? ' · твой голос' : ''), v && v.text ? text(v.text, 200) : (sc.line && !/…$/.test(sc.line) ? sc.line : d.promise))};
