@@ -46,7 +46,7 @@ function plus(){
   L.push(['photo', 'pic', 'skyb', 'Фото или фразу в фильм мечты', 'Его увидишь каждое утро'], ['month', 'goal', 'leaf', 'Цель на 30 дней', D.month.promise || 'Одна, конкретная']);
   if (d.promise && d.kept == null) L.push(['day', 'day', 'skyb', 'Поменять дело на сегодня', 'Если планы изменились']);
   H.sheet('<h1 class="step-h">Что записать?</h1><div class="gd-list">' + L.map(q => '<button type="button" class="gd-row" data-a="gdGo" data-v="' + q[0] + '">' + ico(q[1], q[2]) + '<span><b>' + esc(q[3]) + '</b><small>' + esc(q[4]) + '</small></span></button>').join('') + '</div>' +
-    '<button class="link" data-a="gdHow" style="width:100%">Как тут всё устроено</button>');
+    '<button class="link" data-a="gdHow" style="width:100%">Как тут всё устроено</button>' + (window.Help ? '<button class="link" data-a="help" style="width:100%">Спросить помощника</button>' : ''));
 }
 
 /* ---------- с чего начать ---------- */

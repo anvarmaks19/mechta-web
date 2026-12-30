@@ -69,7 +69,8 @@ addEventListener('message', e => {
   else if (m.t === 'awake') awake(m.on);
   else if (m.t === 'haptic') H.haptic('medium');
   else if (m.t === 'remind'){ if (m.at && !H.notifyOn()) H.toast('Включи уведомления в настройках «Мечты»'); H.save(); }
+  else if (m.t === 'help'){ if (window.Help) Help.open({app:'sindi', tab:String(m.tab || 'home'), ex:String(m.ex || ''), step:String(m.step || '').slice(0, 60), circle:String(m.circle || '').slice(0, 90)}); }
   else if (m.t === 'exit') close();
 });
-window.Room = {init(h){ H = h; D = h.D; return {rmSindi: () => { H.haptic(); open(); }}; }, card, row, notes, due, open, isOpen: () => !!el, hot: () => { const i = info(); return i.today || i.live; }};
+window.Room = {init(h){ H = h; D = h.D; return {rmSindi: () => { H.haptic(); open(); }}; }, card, row, notes, due, open, isOpen: () => !!el, show: ex => { if (frame) frame.contentWindow.postMessage({show:ex}, '*'); }, hot: () => { const i = info(); return i.today || i.live; }};
 })();

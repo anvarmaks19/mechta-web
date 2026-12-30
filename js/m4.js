@@ -328,7 +328,7 @@ function vToday(){
     ? '<span class="num roll"><span class="o">' + (n-1) + '</span><span class="n">' + n + '</span></span>'
     : '<span class="num">' + n + '</span>';
   let top = '<div class="top"><div class="date">' + WD[new Date().getDay()] + ', ' + human(t) + '</div>' +
-    '<button class="gear" data-a="settings" aria-label="Настройки">' + GEAR + '</button></div>' +
+    (window.Help ? Help.btn() : '') + '<button class="gear" data-a="settings" aria-label="Настройки">' + GEAR + '</button></div>' +
     '<h1 class="hello">' + hi + (nameOf() ? ', <em>' + esc(nameOf()) + '</em>' : '') + '</h1>' +
     '<div class="score">' + num + '<div class="lbl">' + (n === 0 ? 'первое слово<br>будет сегодня' : plural(n,'слово','слова','слов') + '<br>' + g('ты сдержал', 'ты сдержала', 'сдержано')) + '</div></div>' +
     '<button class="poke" data-a="poke" aria-label="Герой"></button>';
@@ -739,7 +739,7 @@ function bossLost(){
 
 /* ---------- Мечта: текст и фильм ---------- */
 function vDream(){
-  const top = '<div class="top"><div class="date">Твоя мечта</div></div><h1 class="hello">Жизнь через год, <em>как будто она уже есть</em></h1>' +
+  const top = '<div class="top"><div class="date">Твоя мечта</div>' + (window.Help ? Help.btn() : '') + '</div><h1 class="hello">Жизнь через год, <em>как будто она уже есть</em></h1>' +
     '<button class="playbtn" data-a="' + (filmFrames().length ? 'filmOnly' : 'fmAdd') + '" data-v="future" aria-label="Смотреть фильм мечты"><span>' + PLAY + '</span></button>';
   let h = (window.Guide ? Guide.tip('dream') : '') + '<div class="card focus" data-a="editDream" style="--sc:var(--sun)"><div class="cap">Как ты живёшь</div><div class="dream-text' + (String(D.dream || '').length > 170 ? ' long' : '') + '">' + esc(D.dream || 'Пока пусто. Нажми и напиши пару фраз в настоящем времени.') + '</div><div class="links"><span class="link">Изменить</span></div>' + (window.Photo ? Photo.row('dream') : '') + '</div>';
   if (window.Plus) h += Plus.moneyCard();
@@ -773,7 +773,7 @@ function vPath(){
   if (weekDue()){ D.weekSeen = today(); save(); }
   const ks = weekDays();
   const kc = ks.filter(k => D.days[k] && D.days[k].kept === true).length;
-  const top = '<div class="top"><div class="date">Путь за 7 дней</div></div>' +
+  const top = '<div class="top"><div class="date">Путь за 7 дней</div>' + (window.Help ? Help.btn() : '') + '</div>' +
     '<div class="big">' + kc + '<small>из 7</small></div><h1 class="hello" style="margin-top:12px">' + (kc >= 5 ? 'Сильная неделя' : kc >= 3 ? 'Держишь ритм' : kc ? 'Есть начало' : 'Неделя ждёт первого сдержанного слова') + '</h1>';
   const photos = [], voices = [];
   Object.keys(D.days).sort().reverse().forEach(k => { const p = D.days[k].proof; if (!p) return; (p.type === 'photo' ? photos : voices).push(Object.assign({k}, p)); });
@@ -873,6 +873,14 @@ function settings(){
     '<button class="btn" data-a="saveSettings">Сохранить</button>');
   window.OTA && OTA.mount($('#sbox'));
 }
+async function connectKey(k){
+  const r = await call('setKey', {key:k}); window.__HASKEY = !!r.has;
+  toast('Проверяю ключ…');
+  const t = await ask('Отвечай одним словом.', 'Скажи «работает».', 1000, 'low');
+  if (!t){ await call('setKey', {key:''}); window.__HASKEY = false; }
+  toast(t ? 'ИИ подключён' : 'Ключ не сработал, проверь его');
+  return !!t;
+}
 async function saveSettings(){
   const nm = ($('#sn') && $('#sn').value.trim()) || '';
   if (!nm){ toast('Напиши, как тебя зовут'); return; }
@@ -883,11 +891,7 @@ async function saveSettings(){
   const k = $('#sk').value.trim();
   if (k){
     if (!/^sk-ant-/.test(k)) { toast('Ключ должен начинаться с sk-ant-'); return; }
-    const r = await call('setKey', {key:k}); window.__HASKEY = !!r.has;
-    toast('Проверяю ключ…');
-    const t = await ask('Отвечай одним словом.', 'Скажи «работает».', 1000, 'low');
-    if (!t){ await call('setKey', {key:''}); window.__HASKEY = false; }
-    toast(t ? 'ИИ подключён' : 'Ключ не сработал, проверь его');
+    await connectKey(k);
   }
   if (notifyPending != null) D.settings.notify = notifyPending;
   notifyPending = null;
@@ -1044,6 +1048,8 @@ if (window.Photo) Object.assign(act, Photo.init({D, esc, today, save, sheet, clo
 if (window.Room) Object.assign(act, Room.init({D, esc, plural, addDays, parse, today, save, closeSheet, render, toast, haptic, post, notifyOn: () => D.settings.notify,
   bar: () => { barWas = null; statusBar(); }, quiet: () => { stopVoice(); filmStop(); A.setMusic(false); }}));
 if (window.Guide) Object.assign(act, Guide.init({D, act, esc, today, g, keptWord, save, sheet, closeSheet, over, closeOver, render, toast, haptic, view, setTab: t => { tab = t; render(); }}));
+if (window.Help) Object.assign(act, Help.init({esc, toast, haptic, ask, hasAI, connect: connectKey, tab: () => tab,
+  go: v => { if (v === 'settings') return settings(); if (v === 'how') return act.gdHow(); act.gdGo({dataset:{v}}); }}));
 if (window.Plus) Object.assign(act, Plus.init({D, S, esc, plural, between, addDays, parse, today, human, g, nameOf, save, sheet, closeSheet, over, closeOver, render, toast, haptic, audio:A, view, call, post, NATIVE, replace, editText: (...a) => editText(...a)}));
 if (window.Live){
   Live.init({D, save, ask, hasAI, fileUrl, playVoice, stopVoice, haptic, audio: A});
@@ -1066,6 +1072,7 @@ document.addEventListener('click', e => {
 });
 window.__open = what => {
   if (!D.onb || (window.Room && Room.isOpen())) return;
+  if (window.Help) Help.close();
   if (window.Room && what === 'morning' && Room.due() && $('#over').hidden) { Room.open(); return; }
   closeSheet();
   if (!$('#over').hidden) return;

@@ -183,6 +183,11 @@ function settings(){ const s=st(), it=items().map(x=>[...x]); const sw=(k,n,v)=>
     if(b.dataset.q){ const [i,d]=b.dataset.q.split(',').map(Number); it[i][1]=Math.max(1,Math.min(50,+it[i][1]+d)); setState({items:it}); } const k=b.dataset.s; if(k==='neg'){ it[0][0]=it[0][0]==='neg'?'pull':'neg'; setState({items:it}); } if(k==='knee'){ it[1][0]=it[1][0]==='knee'?'push':'knee'; setState({items:it}); } if(k==='voice'||k==='beep'||k==='loud') setState({[k]:!s[k]}); if(k==='loud') mute(); if(k==='remind'){ setState({remind:s.remind?null:'11:00'}); remind(); } if(k==='tap') setState({tap:s.tap==='round'?'ex':'round'}); const y=$('osheet').scrollTop; settings(); $('osheet').scrollTop=y; }; }
 if(HOST){ const b=document.createElement('button'); b.id='back'; b.innerHTML='<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Мечта'; const h=document.querySelector('#slot-home h1'), w=document.createElement('div'); h.before(w); w.append(b,h); b.onclick=()=>{ lesson.stop(); hush(); save(); tell({t:'exit'}); }; }
 $('gear').onclick=()=>{ audio(); settings(); };
+/* «?»: помощник открывается в «Мечте» поверх раздела; «Прогресс» перерисовывается, поэтому его кнопка живёт рядом с экранами */
+if(HOST){ const mk=(p,c)=>{ const b=document.createElement('button'); b.className='ask '+c; b.textContent='?'; b.setAttribute('aria-label','Помощник: спросить, что непонятно'); p.append(b);
+    b.onclick=()=>{ const step=tab==='tech'&&(lesson.on||lesson.i)?COURSE[tech.ex][lesson.i].t:''; if(lesson.on){ lesson.stop(); tech.paint(); tech.apply(); } hush(); tell({t:'help',tab,ex:tech.ex,step,circle:st().level==null?'ещё не подобран':items().map(([k,q])=>+q+' '+EXI[k][1]).join(', ')}); }; return b; };
+  const g=$('gear'), w=document.createElement('div'); w.className='tools'; g.before(w); mk(w,'ic'); w.append(g); mk($('slot-tech'),'ic at'); mk($('app'),'ic pr');
+  addEventListener('message',e=>{ const x=e.source===parent&&e.data&&e.data.show; if(!x||!COURSE[x]||W||FIN) return; tech.ex=x; tech.v='main'; tech.only=null; lesson.i=0; go('tech'); }); }
 
 /* ---------- запуск ---------- */
 put('slot-home'); draw(); boot(); load3d();

@@ -1,16 +1,16 @@
 {
- "version": 10,
- "built": "2026-12-30T14:08:47+00:00",
+ "version": 11,
+ "built": "2026-12-30T15:51:51+00:00",
  "minNative": 0,
  "files": [
   {
    "path": "index.html",
-   "sha256": "22f1f91edee8910edcf66c45efdbac54e181a1518ddda8bdd62b3eb8fe241f6a",
-   "size": 2192
+   "sha256": "dd407471b88bbe6ba85cce18c55fbe266a3fc755a6bfd16a271f94ba9311d350",
+   "size": 2227
   },
   {
    "path": "version.json",
-   "sha256": "c0ba13b18c0c6e94ffc797a0f3c3350b9c7c0f2713688521bfc1be9a79420395",
+   "sha256": "79fe3fd3d0872db7fda77bc476f76fb53a7d7bb83c32865e3db78a682cb3c847",
    "size": 16
   },
   {
@@ -35,8 +35,8 @@
   },
   {
    "path": "css/plus.css",
-   "sha256": "a5d438e1ed19b36c65e8a61213b884494c65dabfe6cbc45eb7b5403e0b27d397",
-   "size": 8675
+   "sha256": "79e934da4c6c4120b3961ddc806bc29546ef3aa401abf2fce935a239f8f2bd1b",
+   "size": 11978
   },
   {
    "path": "css/world.css",
@@ -85,8 +85,13 @@
   },
   {
    "path": "js/guide.js",
-   "sha256": "427f5f892588aee014ee7121470536517b826f73b0bc31fc621e4f6877134e5b",
-   "size": 11447
+   "sha256": "7d68e9de2d1147cb53abca322ababbbb8319c526d8d5ee91f13fd8a2cb087688",
+   "size": 11571
+  },
+  {
+   "path": "js/help.js",
+   "sha256": "93294859aa71f3d8dfb60b29a89bf955bf1453b8dda840d80d42196c655cb750",
+   "size": 27801
   },
   {
    "path": "js/live.js",
@@ -95,8 +100,8 @@
   },
   {
    "path": "js/m4.js",
-   "sha256": "7b5be377c2a996dbe12a20290802b9f79523cc3f976dc977399050eb01bdd884",
-   "size": 86029
+   "sha256": "8a1b1f1ea6f99d91f5618b1bf7e2e4154c36a3c8b1055786ba621aad20bb8f76",
+   "size": 86473
   },
   {
    "path": "js/ota.js",
@@ -120,8 +125,8 @@
   },
   {
    "path": "js/room.js",
-   "sha256": "1c6ae43291548855b480dc2d7b8588e865936362452e4a95572a36f037ecdc12",
-   "size": 6925
+   "sha256": "37919bfd0d7b7abece9f9b53a42461ec3663cfa89985ed7ab3f02a8e35aa9245",
+   "size": 7211
   },
   {
    "path": "js/world.js",
@@ -130,8 +135,8 @@
   },
   {
    "path": "sindi/app.js",
-   "sha256": "ad366774577d4d7b24e012474a04806e5ce472a6baa6853be5fbd810f7e4824e",
-   "size": 38952
+   "sha256": "d8c066c6a2a0fcf7d0ec09c0d6ac2f8a15477197cf3928cca2230cf607196e26",
+   "size": 40080
   },
   {
    "path": "sindi/body.js",
@@ -140,8 +145,8 @@
   },
   {
    "path": "sindi/index.html",
-   "sha256": "b32e7ebb048d4946073e355c6cf322bbcced82c63a3876cdc840f73b05d441b9",
-   "size": 16043
+   "sha256": "b29290dc0a583596e0eedce4115945b51c77e980bef747a570e11039a7cfc45e",
+   "size": 16306
   },
   {
    "path": "sindi/man.js",
