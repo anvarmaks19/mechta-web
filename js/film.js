@@ -680,8 +680,10 @@ const actions = {
     const f = frameAt(el); if (!f || !H.pickPhoto) return;
     if ((f.imgs||[]).length >= MAX_IMGS){ H.toast && H.toast('В кадре до ' + MAX_IMGS + ' фото'); return; }
     const left = MAX_IMGS - (f.imgs || []).length;
+    const add = ns => { f.imgs = (f.imgs || []).concat(ns); syncImg(f); };
+    if (window.Photo && (window.__CAPS || {}).pin) return Photo.open({title: f.text || '', q: f.text || H.D.dream || '', max: left, add});
     const ns = H.pickPhotos ? await H.pickPhotos(left) : [await H.pickPhoto()].filter(Boolean); if (!ns.length) return;
-    f.imgs = (f.imgs || []).concat(ns); syncImg(f); refresh();
+    add(ns); refresh();
   },
   fmImgDel: el => {
     const f = frameAt(el); if (!f) return;

@@ -214,7 +214,7 @@ function planNotifications(){
   clearTimeout(notifT);
   notifT = setTimeout(() => {
     if (!D.settings.notify || !D.onb) { post({type:'notify', items:[]}); return; }
-    const items = [], t = today(), td = dayIf(t) || {};
+    const items = window.Room ? Room.notes(today()) : [], t = today(), td = dayIf(t) || {};
     const ss = sentences(D.dream);
     for (let i = 0; i < 7; i++){
       const k = addDays(t, i);
@@ -246,6 +246,7 @@ let sunF = null, sunX = null;
 let lightPhase = false, barWas = null;
 /* часы и батарея телефона: тёмные на светлом небе, светлые на земле */
 function statusBar(){
+  if (window.Room && Room.isOpen()) return;
   const b = document.body.classList, dark = !lightPhase || b.contains('scrolled') || (b.contains('over') && !b.contains('meet'));
   if (dark !== barWas){ barWas = dark; post({type:'theme', dark}); }
 }
@@ -301,6 +302,7 @@ function render(){
   freshKept = false;
   hydrate(view); fitHero();
   if (window.World) World.cam(tab);
+  if (window.Photo) Photo.lock();
 }
 /* длинное имя уходит на вторую строку: счёт становится меньше, чтобы не лечь на двор */
 function fitHero(){ const h = view.querySelector('.hello'), s = view.querySelector('.score'); if (h && s) s.classList.toggle('tight', h.offsetHeight > 46); }
@@ -367,6 +369,7 @@ function vToday(){
       '<div class="links"><button class="link" data-a="undoKept">' + g('Всё-таки сдержал', 'Всё-таки сдержала', 'Всё-таки получилось') + '</button></div></div>';
   }
 
+  if (window.Room) html += Room.card();
   if (d.letter){
     html += '<div class="card" data-a="readLetter" style="--sc:var(--skyb)"><div class="cap">Письмо от тебя через год</div><div class="letter-text clip" style="margin-top:12px">' + esc(d.letter) + '</div>' +
       '<div class="links"><span class="link">Прочитать целиком</span></div></div>';
@@ -738,18 +741,18 @@ function bossLost(){
 function vDream(){
   const top = '<div class="top"><div class="date">Твоя мечта</div></div><h1 class="hello">Жизнь через год, <em>как будто она уже есть</em></h1>' +
     '<button class="playbtn" data-a="' + (filmFrames().length ? 'filmOnly' : 'fmAdd') + '" data-v="future" aria-label="Смотреть фильм мечты"><span>' + PLAY + '</span></button>';
-  let h = (window.Guide ? Guide.tip('dream') : '') + '<div class="card focus" data-a="editDream" style="--sc:var(--sun)"><div class="cap">Как ты живёшь</div><div class="dream-text' + (String(D.dream || '').length > 170 ? ' long' : '') + '">' + esc(D.dream || 'Пока пусто. Нажми и напиши пару фраз в настоящем времени.') + '</div><div class="links"><span class="link">Изменить</span></div></div>';
+  let h = (window.Guide ? Guide.tip('dream') : '') + '<div class="card focus" data-a="editDream" style="--sc:var(--sun)"><div class="cap">Как ты живёшь</div><div class="dream-text' + (String(D.dream || '').length > 170 ? ' long' : '') + '">' + esc(D.dream || 'Пока пусто. Нажми и напиши пару фраз в настоящем времени.') + '</div><div class="links"><span class="link">Изменить</span></div>' + (window.Photo ? Photo.row('dream') : '') + '</div>';
   if (window.Plus) h += Plus.moneyCard();
   h += '<div class="sec">Фильм мечты</div><p class="soft" style="font-size:15px;line-height:1.45;margin:8px 4px 0">Где ты сейчас, момент решения и жизнь через год. До 4 фото в кадре, фраза и твой голос.</p>';
   h += window.Film ? '<div class="card film-ed">' + Film.editorHTML(D) + '</div>' : '';
-  h += '<div class="sec">Цель на 30 дней</div><div class="card" data-a="editMonth" style="--sc:var(--leaf)"><div class="cap">Отчёт ' + human(addDays(D.month.start, 29)) + '</div><p style="margin-top:10px">' + (D.month.promise ? '<b>' + esc(D.month.promise) + '</b>' : 'Не задана. Нажми, чтобы задать.') + '</p></div>';
+  h += '<div class="sec">Цель на 30 дней</div><div class="card" data-a="editMonth" style="--sc:var(--leaf)"><div class="cap">Отчёт ' + human(addDays(D.month.start, 29)) + '</div><p style="margin-top:10px">' + (D.month.promise ? '<b>' + esc(D.month.promise) + '</b>' : 'Не задана. Нажми, чтобы задать.') + '</p>' + (window.Photo ? Photo.row('month') : '') + '</div>';
   h += '<div class="sec">Награды для бонуса</div><div class="card" data-a="editRewards" style="--sc:var(--honey)"><div class="cap">Иногда выпадают после «Сдержал»</div><p style="margin-top:10px">' + D.rewards.map(esc).join(' · ') + '</p></div>';
   return hero(top) + land(h);
 }
-function editText(title, sub, value, onSave, area, ph){
+function editText(title, sub, value, onSave, area, ph, src){
   sheet('<h1 class="step-h">' + esc(title) + '</h1>' + (sub ? '<p class="step-p">' + esc(sub) + '</p>' : '') +
     (area ? '<textarea class="field" id="et" placeholder="'+esc(ph||'')+'">' + esc(value||'') + '</textarea>' : '<textarea class="field one" rows="1" id="et" placeholder="'+esc(ph||'')+'">' + esc(value||'') + '</textarea>') +
-    '<button class="btn" data-a="saveText">Сохранить</button>');
+    '<button class="btn" data-a="saveText">Сохранить</button>' + (src && window.Photo ? '<button class="btn ghost" data-a="phFor" data-v="' + src + '" data-save="1">Сохранить и подобрать фото</button>' : ''));
   window.__saveText = () => { onSave($('#et').value.trim()); save(); closeSheet(); render(); };
 }
 async function frameVoice(i){
@@ -860,7 +863,7 @@ function settings(){
     '<h1 class="step-h" style="margin-top:28px">Ритм</h1>' +
     '<div class="set-row" style="margin-top:14px"><div><label class="cap">Утро</label><input class="field" id="sm" type="time" value="'+esc(s.morning)+'"></div>' +
     '<div><label class="cap">Вечер</label><input class="field" id="se" type="time" value="'+esc(s.evening)+'"></div></div>' +
-    '<button class="opt'+(s.notify?' sel':'')+'" style="width:100%;margin-top:16px" data-a="toggleNotify"><small>Уведомления</small>' + notifyText(s.notify) + '</button>' +
+    '<button class="opt'+(s.notify?' sel':'')+'" style="width:100%;margin-top:16px" data-a="toggleNotify"><small>Уведомления</small>' + notifyText(s.notify) + '</button>' + (window.Photo ? Photo.settings() : '') +
     '<h1 class="step-h" style="margin-top:28px">ИИ</h1>' +
     '<p class="step-p">' + (hasAI() ? 'Подключён. Письма, обещания и разборы пишет ИИ.' : 'Без ключа письма собираются из твоих же слов. С ключом их пишет ИИ: каждый раз по-новому и по твоим реальным делам.') + '</p>' +
     '<input class="field" id="sk" inputmode="text" placeholder="' + (hasAI() ? 'Новый ключ (если нужно заменить)' : 'Ключ Claude: sk-ant-…') + '" autocomplete="off" autocapitalize="off" spellcheck="false">' +
@@ -1017,8 +1020,8 @@ const act = {
   filmNext: () => window.__filmNext && window.__filmNext(),
   filmSkip: () => window.__filmSkip && window.__filmSkip(),
   filmOnly: async () => { if (!filmFrames().length) { toast('Добавь в кадр фразу или картинку'); return; } await playFilm(); closeOver(); },
-  editDream: () => editText('Жизнь через год', 'Настоящее время, конкретно.', D.dream, v => { D.dream = v; }, true),
-  editMonth: () => editText('Цель на 30 дней', '', D.month.promise, v => { D.month.promise = v; }, false, 'Через 30 дней я…'),
+  editDream: () => editText('Жизнь через год', 'Настоящее время, конкретно.', D.dream, v => { D.dream = v; }, true, '', 'dream'),
+  editMonth: () => editText('Цель на 30 дней', '', D.month.promise, v => { D.month.promise = v; }, false, 'Через 30 дней я…', 'month'),
   editRewards: () => editText('Награды', 'Через запятую.', D.rewards.join(', '), v => { D.rewards = v.split(',').map(s => s.trim()).filter(Boolean).slice(0,12); }),
   saveText: () => window.__saveText && window.__saveText(),
   frameAdd: () => { D.film.push({id:uid('f'), img:'', text:'', voice:'', dur:0}); save(); refreshFilmEditor(); act.frameText({dataset:{i:D.film.length-1}}); },
@@ -1037,6 +1040,9 @@ const act = {
   ob: el => obSave(+el.dataset.s),
 };
 function refreshFilmEditor(){ if (!$('#over').hidden && $('#obf')) { onboarding(3); } else render(); }
+if (window.Photo) Object.assign(act, Photo.init({D, esc, today, save, sheet, closeSheet, toast, haptic, call, post, uid, ask, hasAI, pickPhotos, refresh: () => refreshFilmEditor(), delFile: name => post({type:'delFile', name})}));
+if (window.Room) Object.assign(act, Room.init({D, esc, plural, addDays, parse, today, save, closeSheet, render, toast, haptic, post, notifyOn: () => D.settings.notify,
+  bar: () => { barWas = null; statusBar(); }, quiet: () => { stopVoice(); filmStop(); A.setMusic(false); }}));
 if (window.Guide) Object.assign(act, Guide.init({D, act, esc, today, g, keptWord, save, sheet, closeSheet, over, closeOver, render, toast, haptic, view, setTab: t => { tab = t; render(); }}));
 if (window.Plus) Object.assign(act, Plus.init({D, S, esc, plural, between, addDays, parse, today, human, g, nameOf, save, sheet, closeSheet, over, closeOver, render, toast, haptic, audio:A, view, call, post, NATIVE, replace, editText: (...a) => editText(...a)}));
 if (window.Live){
@@ -1059,7 +1065,8 @@ document.addEventListener('click', e => {
   f(el, e);
 });
 window.__open = what => {
-  if (!D.onb) return;
+  if (!D.onb || (window.Room && Room.isOpen())) return;
+  if (window.Room && what === 'morning' && Room.due() && $('#over').hidden) { Room.open(); return; }
   closeSheet();
   if (!$('#over').hidden) return;
   tab = 'today'; render();
@@ -1076,5 +1083,5 @@ render();
 maybeBack();
 post({type:'ready'});
 planNotifications();
-document.addEventListener('visibilitychange', () => { if (!document.hidden){ theme(); if ($('#over').hidden){ if (!maybeBack()) render(); } } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !(window.Room && Room.isOpen())){ theme(); if ($('#over').hidden){ if (!maybeBack()) render(); } } });
 })();

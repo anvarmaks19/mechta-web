@@ -49,7 +49,7 @@ function moneyCard(){
   h += '<div class="card mn" style="--sc:var(--leaf)"><div class="cap">' + esc(q.t) + '</div>' + picture(q.pic, p, p0) +
     '<div class="mn-sum">' + money(s, q.cur) + '</div><p>из ' + money(q.sum, q.cur) + ', это ' + (p > 0 && p < 1 ? 'меньше 1' : Math.floor(p)) + '%. ' + forecast() + '</p>' +
     (p >= 100 ? '<button class="btn" data-a="mnDone" style="--sc:var(--leaf)">' + H.g('Накопил', 'Накопила', 'Накоплено') + '. Новая мечта</button>' : '<button class="btn" data-a="mnAdd" style="--sc:var(--leaf)">Отложить</button>') +
-    '<div class="links"><button class="link" data-a="mnList">' + (m.list.length ? 'История' : 'Уже есть накопления') + '</button><button class="link" data-a="mnGoal">Изменить</button></div></div>';
+    '<div class="links"><button class="link" data-a="mnList">' + (m.list.length ? 'История' : 'Уже есть накопления') + '</button><button class="link" data-a="mnGoal">Изменить</button></div>' + (window.Photo ? Photo.row('money') : '') + '</div>';
   if (m.done.length) h += '<div class="card"><div class="cap">Уже накоплено раньше</div>' + m.done.slice().reverse().map(x => '<p style="padding:5px 0"><b>' + esc(x.t) + '</b><br>' + money(x.sum, x.cur) + ', ' + H.human(x.d) + ' ' + String(x.d).slice(0, 4) + '</p>').join('') + '</div>';
   return h;
 }

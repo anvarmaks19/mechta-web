@@ -8,7 +8,7 @@ const $ = s => document.querySelector(s), esc = s => H.esc(s);
 const I = {
   day: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   money: '<ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5.5c0 1.7 3.1 3 7 3s7-1.3 7-3V6.5M5 12v5.5c0 1.7 3.1 3 7 3s7-1.3 7-3V12"/>',
-  boss: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>', pic: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M4 16.5l5-5 4 4 2.5-2.5 4.5 4"/>', goal: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>'
+  boss: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>', pic: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M4 16.5l5-5 4 4 2.5-2.5 4.5 4"/>', body: '<path d="M3 5h18M7 5v5a5 5 0 0 0 10 0V5M12 15v6"/>', goal: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>'
 };
 const ico = (k, c) => '<i class="gd-i" style="--sc:var(--' + c + ')"><svg viewBox="0 0 24 24">' + I[k] + '</svg></i>';
 const hasPhoto = () => D.film.some(f => f && ((f.imgs && f.imgs.length) || f.img));
@@ -22,6 +22,7 @@ function go(tab, sel){
 }
 const GO = {
   day: () => { H.closeSheet(); H.act.choosePromise(); },
+  sindi: () => { H.closeSheet(); H.act.rmSindi(); },
   mark: () => go('today', '.hold'),
   voice: () => { go('today'); H.act.tellDay(); },
   proof: () => go('today', '.kept-today'),
@@ -39,6 +40,7 @@ function plus(){
   if (!d.promise) L.push(['day', 'day', 'leaf', 'Дело на сегодня', 'Одно. Вечером отметишь, получилось ли']);
   else if (d.kept == null) L.push(['mark', 'day', 'leaf', H.g('Сделал, отметить', 'Сделала, отметить', 'Сделано, отметить'), d.promise], ['voice', 'mic', 'coral', 'Рассказать голосом, как прошло', 'Отметка поставится сама']);
   else if (d.kept && !d.proof) L.push(['proof', 'mic', 'coral', 'Фото или голос к сегодняшнему дню', 'Останется в неделе и в фильме месяца']);
+  if (window.Room) L.push(Room.row());
   L.push(['money', 'money', 'honey', H.g('Отложил деньги', 'Отложила деньги', 'Отложены деньги'), D.money && D.money.goal ? 'На «' + D.money.goal.t + '»' : 'Сначала назови сумму мечты']);
   L.push(D.boss && !D.boss.won ? ['hit', 'boss', 'coral', 'Шаг в деле, которое откладываешь', D.boss.title] : ['boss', 'boss', 'coral', 'Дело, которое давно откладываю', 'Разобьём на 7 маленьких шагов']);
   L.push(['photo', 'pic', 'skyb', 'Фото или фразу в фильм мечты', 'Его увидишь каждое утро'], ['month', 'goal', 'leaf', 'Цель на 30 дней', D.month.promise || 'Одна, конкретная']);
@@ -86,6 +88,7 @@ function how(){
     '<div class="card" style="--sc:var(--leaf)"><div class="cap">Каждый вечер, ' + esc(st.evening) + '</div><h2>Получилось?</h2><p>Зажми «' + H.keptWord() + '» или честно нажми «Сегодня не вышло». Счёт от этого не сгорает. Можно добавить фото или 15 секунд голосом.</p></div>' +
     '<div class="card" style="--sc:var(--skyb)"><div class="cap">Один раз, вкладка «Мечта»</div><div class="gd-list">' + row('Жизнь через год', 'из неё сложатся письма', 'dream') + row('Фото и фразы', 'из них собирается утренний фильм', 'photo') + row('Цель на 30 дней', 'через месяц придёт отчёт', 'month') + row('Сумма мечты', 'и сколько уже отложено', 'money') + '</div></div>' +
     '<div class="card" style="--sc:var(--coral)"><div class="cap">Когда накопилось</div><h2>Босс недели</h2><p>Это дело, которое ты давно откладываешь. Бьёшь по нему маленькими шагами, на это есть 7 дней.</p></div>' +
+    '<div class="card" style="--sc:#8FA0FF"><div class="cap">Понедельник и четверг</div><h2>Тренировка «Синди»</h2><p>Карточка «Тело» на вкладке «Сегодня». Внутри таймер, круги, показ каждого движения и голос тренера.</p></div>' +
     '<div class="card" style="--sc:var(--honey)"><div class="cap">Само собой</div><p style="margin-top:10px">Двор растёт от каждого сдержанного слова. Неделя, фильм месяца и итоги года собираются на вкладке «Путь».</p></div>' +
     '<p class="step-p" style="margin-top:18px">Не знаешь, куда записать? Кнопка «Записать» внизу справа сама отведёт.</p><button class="btn" data-a="closeOver">Понятно</button>');
 }
