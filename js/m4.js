@@ -239,7 +239,7 @@ const view = $('#view');
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
 function sheet(html){ $('#toast').classList.remove('on'); $('#sbox').innerHTML = html; $('#sheet').hidden = false; }
 /* закрыли окно посреди записи: микрофон выключаем, запись не сохраняем */
-function recDrop(){ if (!recOn) return; recOn = false; clearInterval(recTick); const n = window.__recName; call('recStop', {transcribe:false}).then(() => post({type:'delFile', name:n})); }
+function recDrop(){ if (!recOn) return; recOn = false; recFree(); clearInterval(recTick); const n = window.__recName; call('recStop', {transcribe:false}).then(() => post({type:'delFile', name:n})); }
 function closeSheet(){ recDrop(); $('#sheet').hidden = true; $('#sbox').innerHTML = ''; }
 function over(html, dark){ const o = $('#over'); o.className = dark ? 'dark' : ''; o.innerHTML = html; o.hidden = false; o.scrollTop = 0; document.body.classList.add('over'); document.body.classList.remove('meet'); if (window.World) World.pause(true); }
 function closeOver(){ stopVoice(); filmStop(); const o = $('#over'); o.hidden = true; o.innerHTML = ''; document.body.classList.remove('over', 'meet'); if (window.World) World.pause(false); A.setMusic(false); render(); }
@@ -599,32 +599,40 @@ async function proofPhoto(){
   const n = await pickPhoto(); if (!n) return;
   const d = day(); d.proof = {type:'photo', file:n}; save(); drawToday(); render();
 }
-let recOn = false, recT0 = 0, recTick = 0;
+let recOn = false, recT0 = 0, recTick = 0, recBusy = false, recLock = null, recSure = 0;
+/* запись без предела (звонок себе): держим экран, а если приложение всё же свернули, сразу сохраняем сказанное */
+const recLong = () => window.__recMax === Infinity;
+const recFree = () => { const l = recLock; recLock = null; if (l) l.then(x => x && x.release()).catch(() => {}); };
 function recSheet(title, sub, onDone, maxSec){
   sheet('<div class="cap">Голос</div><h1 class="step-h">' + esc(title) + '</h1><p class="step-p">' + esc(sub) + '</p>' +
-    '<div class="rec" id="rec"><button class="ring" data-a="recToggle"><b></b></button><div class="tm" id="rtm">Нажми и говори</div></div>' +
+    '<div class="rec" id="rec"><button class="ring" data-a="recToggle"><b></b></button><div class="tm" id="rtm">Нажми и говори</div></div>' + (maxSec === Infinity ? '<p class="step-p" id="rnote" style="text-align:center"></p>' : '') +
     '<button class="link" data-a="closeSheet" style="width:100%;text-align:center">Отмена</button>');
   window.__recDone = onDone; window.__recMax = maxSec || 15;
 }
 async function recToggle(){
-  const box = $('#rec');
+  const box = $('#rec'); if (recBusy) return;
   if (!recOn){
-    const name = uid('v') + '.m4a';
-    const r = await call('recStart', {name});
-    if (!r.ok){ toast(r.err || 'Запись не включилась'); return; }
+    const name = uid('v') + '.m4a'; recBusy = true;
+    /* просить до await: iOS разрешает это только сразу после касания */
+    if (recLong()) try { recLock = navigator.wakeLock.request('screen').catch(() => null); } catch(e){ recLock = null; }
+    const r = await call('recStart', {name}); recBusy = false;
+    if (!r.ok){ recFree(); toast(r.err || 'Запись не включилась'); return; }
+    if (!box.isConnected){ recFree(); call('recStop', {transcribe:false}).then(() => post({type:'delFile', name})); return; }
+    if (recLong()) Promise.resolve(recLock).then(l => { const n = $('#rnote'); if (n && recOn) n.textContent = l ? 'Экран не погаснет. Нажми на кнопку, когда закончишь.' : 'Иногда касайся экрана, чтобы он не погас. Если погаснет, сказанное сохранится.'; });
     recOn = true; recT0 = Date.now(); box.classList.add('on'); haptic('medium');
     window.__recName = name;
     clearInterval(recTick);
     recTick = setInterval(() => {
-      const s = (Date.now()-recT0)/1000, left = Math.max(0, Math.ceil(window.__recMax - s));
-      const el = $('#rtm'); if (el) el.textContent = '0:' + pad(left);
+      const s = (Date.now()-recT0)/1000, left = Math.max(0, Math.ceil(window.__recMax - s)), up = Math.floor(s);
+      const el = $('#rtm'); if (el) el.textContent = recLong() ? Math.floor(up / 60) + ':' + pad(up % 60) : '0:' + pad(left);
       if (s >= window.__recMax) recToggle();
     }, 250);
   } else {
     recOn = false; clearInterval(recTick); box && box.classList.remove('on');
     const el = $('#rtm'); if (el) el.textContent = 'Сохраняю…';
-    const r = await call('recStop', {transcribe:true});
-    closeSheet();
+    /* расшифровка рассчитана на минуту; длинную запись сохраняем сразу, без текста */
+    recBusy = true; const r = await call('recStop', {transcribe: !document.hidden && Date.now() - recT0 < 58000}); recBusy = false; recFree();
+    closeSheet(); if (!r.ok) toast('Запись не сохранилась');
     if (r.ok && window.__recDone) window.__recDone({file:r.name || window.__recName, dur:r.dur||0, text:r.text||''});
   }
 }
@@ -1016,7 +1024,9 @@ function pokeLine(){
 /* ---------- действия ---------- */
 const act = {
   tab: el => { tab = el.dataset.v; haptic(); render(); view.scrollTop = 0; },
-  settings, closeSheet, closeOver,
+  settings, closeOver,
+  /* длинную запись случайным касанием мимо окна не стереть */
+  closeSheet: () => { if (recOn && recLong() && Date.now() - recT0 > 5000 && Date.now() - recSure > 4000){ recSure = Date.now(); toast('Запись сотрётся. Чтобы отменить, нажми ещё раз'); return; } recSure = 0; closeSheet(); },
   poke: (el, e) => { if (!window.World) return; const r = view.scrollTop < 40 && World.touch(e.clientX, e.clientY); if (!r) return; haptic(r === 'hero' ? 'light' : 'medium'); A.sfx && A.sfx('tap'); if (r === 'hero'){ World.poke(); World.say(pokeLine()); } },
   morning: () => morning(),
   quickPromise: () => choosePromise(),
@@ -1089,7 +1099,7 @@ document.addEventListener('click', e => {
   f(el, e);
 });
 window.__open = what => {
-  if (!D.onb || (window.Room && Room.isOpen())) return;
+  if (!D.onb || recOn && recLong() || (window.Room && Room.isOpen())) return;
   if (window.Help) Help.close();
   if (window.Call && (Call.isOpen() || (closeSheet(), ringDue()))) return;
   if (window.Room && what === 'morning' && Room.due() && $('#over').hidden) { Room.open(); return; }
@@ -1109,5 +1119,6 @@ render();
 maybeBack();
 post({type:'ready'});
 planNotifications();
+document.addEventListener('visibilitychange', () => { if (document.hidden && recOn && recLong()) recToggle(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !(window.Room && Room.isOpen())){ theme(); if ($('#over').hidden){ if (!maybeBack()) render(); } } });
 })();

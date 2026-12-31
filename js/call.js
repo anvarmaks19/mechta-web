@@ -1,4 +1,4 @@
-/* Мечта 12: звонок самому себе. Записываешь до минуты голосом, и в нужный день телефон «звонит»: на экране ты из прошлого.
+/* Мечта 12: звонок самому себе. Записываешь голос без ограничения по времени, и в нужный день телефон «звонит»: на экране ты из прошлого.
    Срок: неделя, месяц, год или трудный день (два «не вышло» подряд либо два полных дня без приложения).
    Настоящий звонок приложению недоступен, поэтому приходит уведомление, а экран звонка открывается внутри.
    API: Call.init(H) → действия для m4.js; Call.due() → звонок, которому пора; Call.ring(c); Call.missed(); Call.card(); Call.section(); Call.notes(today).
@@ -50,13 +50,13 @@ function make(){
 const SAY = {year:'Где ты сейчас, чего хочешь за этот год и о чём важно не забыть.', hard:'Что ты скажешь себе, когда захочется всё бросить?', month:'Что должно измениться за месяц? Спроси с себя.', week:'Что ты хочешь услышать от себя через неделю?'};
 function rec(v){
   const w = v.dataset.v; if (!WHEN[w]) return;
-  H.recSheet(w === 'hard' ? 'Скажи себе на трудный день' : 'Скажи себе на ' + full(dateOf(w)), SAY[w] + ' До минуты.', r => {
+  H.recSheet(w === 'hard' ? 'Скажи себе на трудный день' : 'Скажи себе на ' + full(dateOf(w)), SAY[w] + ' Говори сколько хочешь.', r => {
     if (!(r.dur >= 1.5)){ H.delFile(r.file); H.toast('Слишком коротко, запиши ещё раз'); return; }
     const k = w === 'hard' ? '' : dateOf(w), c = {id:H.uid('c'), file:r.file, dur:r.dur, text:r.text || '', made:H.today(), when:w, at:k ? stamp(k) : null};
     list().push(c); D.callHide = H.today(); H.save(); H.render(); H.haptic('success');
     H.sheet('<div class="cap">Звонок себе</div><h1 class="step-h">Записано</h1><p class="step-p">' + (k ? 'Телефон напомнит ' + full(k) + ' в ' + HOUR + ':00, и ты возьмёшь трубку.' : 'Позвонит сам, когда станет трудно. Пусть это будет не скоро.') +
       (H.notifyOn() ? '' : ' Уведомления сейчас выключены, поэтому звонок появится, только когда откроешь приложение.') + '</p><button class="btn" data-a="caTry" data-v="' + c.id + '">Показать, как это будет</button><button class="link" data-a="closeSheet" style="width:100%">Готово</button>');
-  }, 59);
+  }, Infinity);
 }
 
 /* ---------- экран звонка ---------- */
@@ -87,8 +87,11 @@ function click(e){
   if (a === 'rearm'){ Object.assign(cur, {done:'', rest:H.today()}); H.save(); shut(); H.toast('Позвонит в следующий трудный день'); return; }
   if (a === 'new'){ shut(true); make(); }
 }
+/* длинный звонок: экран не гаснет, пока слушаешь */
+let lock = null;
+function hold(v){ const l = lock; lock = null; if (l) l.then(x => x && x.release()).catch(() => {}); if (v) try { lock = navigator.wakeLock.request('screen').catch(() => null); } catch(e){ lock = null; } }
 async function take(){
-  quietBell(); on = true; H.haptic('light'); el.classList.remove('fin'); el.classList.add('live'); const my = ++tok; t0 = Date.now();
+  quietBell(); on = true; hold(true); H.haptic('light'); el.classList.remove('fin'); el.classList.add('live'); const my = ++tok; t0 = Date.now();
   $('#call .cl-s').textContent = '0:00'; $('#call .cl-mid').innerHTML = '<div class="cl-w">' + Array.from({length:21}, (_, i) => '<i style="--i:' + i + ';--h:' + (22 + (i * 37 % 60)) + '"></i>').join('') + '</div>';
   $('#call .cl-b').innerHTML = '<button type="button" data-c="end"><b class="no">' + TUBE + '</b><span>Завершить</span></button>';
   clearInterval(tick); tick = setInterval(() => { const s = $('#call .cl-s'); if (s && on) s.textContent = mmss((Date.now() - t0) / 1000); }, 250);
@@ -98,7 +101,7 @@ async function take(){
   end(r && r.ok === false);
 }
 function end(lost){
-  if (!el) return; tok++; clearInterval(tick); const was = on; on = false; if (was) H.post({type:'stopPlay'});
+  if (!el) return; tok++; hold(false); clearInterval(tick); const was = on; on = false; if (was) H.post({type:'stopPlay'});
   if (!demo && !cur.done && lost !== true){ cur.done = H.today(); H.save(); }
   H.haptic('medium'); el.classList.remove('live'); el.classList.add('fin');
   $('#call .cl-s').textContent = lost === true ? 'Запись не нашлась на телефоне' : demo ? 'Так это и будет' : 'Звонок окончен';
@@ -108,7 +111,7 @@ function end(lost){
   if (lost === true && !demo){ cur.done = H.today(); H.save(); }
 }
 function shut(stay){
-  if (!el) return; tok++; quietBell(); clearInterval(tick); if (on) H.post({type:'stopPlay'}); on = false; el.remove(); el = null; const d = demo; cur = null; demo = false;
+  if (!el) return; tok++; hold(false); quietBell(); clearInterval(tick); if (on) H.post({type:'stopPlay'}); on = false; el.remove(); el = null; const d = demo; cur = null; demo = false;
   if (window.World) World.pause(false); H.bar(); H.render(); if (!stay && !d) H.after();
 }
 
@@ -122,13 +125,13 @@ function card(){
   const t = H.today(); if (missed()) return '';
   if (D.callHide) return '';
   const d = H.parse(t), ny = d.getMonth() === 11 && d.getDate() >= 25; if (!ny && D.kept < 3) return '';
-  return '<div class="card cl-card" style="--sc:var(--leaf)"><div class="cap">' + (ny ? 'Пока не кончился ' + d.getFullYear() : 'Звонок себе') + '</div><h2>' + (ny ? 'Позвони себе в следующий декабрь' : 'Позвони себе в будущее') + '</h2><p>Запиши минуту голосом. ' + (ny ? '31 декабря ' + (d.getFullYear() + 1) + ' раздастся звонок, и на том конце будешь ты.' : 'В выбранный день раздастся звонок, и на том конце будешь ты.') + '</p>' +
+  return '<div class="card cl-card" style="--sc:var(--leaf)"><div class="cap">' + (ny ? 'Пока не кончился ' + d.getFullYear() : 'Звонок себе') + '</div><h2>' + (ny ? 'Позвони себе в следующий декабрь' : 'Позвони себе в будущее') + '</h2><p>Запиши, что хочешь сказать. ' + (ny ? '31 декабря ' + (d.getFullYear() + 1) + ' раздастся звонок, и на том конце будешь ты.' : 'В выбранный день раздастся звонок, и на том конце будешь ты.') + '</p>' +
     '<button class="btn" data-a="caNew" style="--sc:var(--leaf)">Записать</button><div class="links"><button class="link" data-a="caHide">Не сейчас</button></div></div>';
 }
 function section(){
   const W = wait().slice().sort((a, b) => (a.at || 0) - (b.at || 0)), O = list().filter(c => c.done).reverse();
   return '<div class="sec">Звонки себе</div><div class="card" style="--sc:var(--leaf)"><div class="cap">' + (W.length ? 'Ждут своего дня' : 'Твой голос из прошлого') + '</div>' +
-    (W.length ? W.map(c => '<div class="cl-row"><span><b>' + (c.when === 'hard' ? 'В трудный день' : full(keyOf(c.at))) + '</b><small>Запись от ' + full(c.made) + ', ' + mmss(c.dur) + '</small></span><button class="link" data-a="caDel" data-v="' + c.id + '">Убрать</button></div>').join('') : '<p style="margin-top:8px">Запиши минуту голосом, и в выбранный день тебе позвонишь ты.</p>') +
+    (W.length ? W.map(c => '<div class="cl-row"><span><b>' + (c.when === 'hard' ? 'В трудный день' : full(keyOf(c.at))) + '</b><small>Запись от ' + full(c.made) + ', ' + mmss(c.dur) + '</small></span><button class="link" data-a="caDel" data-v="' + c.id + '">Убрать</button></div>').join('') : '<p style="margin-top:8px">Запиши себе пару слов, и в выбранный день тебе позвонишь ты.</p>') +
     '<button class="btn ghost" data-a="caNew">Записать звонок</button>' +
     O.slice(0, 12).map(c => '<div class="voice"><button class="pbtn" data-a="play" data-f="' + esc(c.file) + '" aria-label="Слушать"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg></button><div style="flex:1"><div class="d">Звонок от ' + full(c.made) + '</div><div class="t">' + esc(c.text || 'Голос, ' + mmss(c.dur)) + '</div></div><button class="link" data-a="caDel" data-v="' + c.id + '">Убрать</button></div>').join('') + '</div>';
 }

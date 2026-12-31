@@ -45,7 +45,7 @@ function plus(){
   else if (d.kept && !d.proof) L.push(['proof', 'mic', 'coral', 'Фото или голос к сегодняшнему дню', 'Останется в неделе и в фильме месяца']);
   if (window.Steps) L.push(['steps', 'split', 'leaf', 'Разбить большую цель', 'Три маленьких дела на выбор']);
   if (window.Room) L.push(Room.row());
-  if (window.Call) L.push(['call', 'tube', 'sun', 'Позвонить себе в будущее', 'Минута голосом, а в нужный день звонок']);
+  if (window.Call) L.push(['call', 'tube', 'sun', 'Позвонить себе в будущее', 'Запиши голос, а в нужный день звонок']);
   L.push(['money', 'money', 'honey', H.g('Отложил деньги', 'Отложила деньги', 'Отложены деньги'), D.money && D.money.goal ? 'На «' + D.money.goal.t + '»' : 'Сначала назови сумму мечты']);
   L.push(D.boss && !D.boss.won ? ['hit', 'boss', 'coral', 'Шаг в деле, которое откладываешь', D.boss.title] : ['boss', 'boss', 'coral', 'Дело, которое давно откладываю', 'Разобьём на 7 маленьких шагов']);
   L.push(['photo', 'pic', 'skyb', 'Фото или фразу в фильм мечты', 'Его увидишь каждое утро'], ['month', 'goal', 'leaf', 'Цель на 30 дней', D.month.promise || 'Одна, конкретная']);
