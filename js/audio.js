@@ -931,7 +931,7 @@
     st.mood = mood;
     if (eng) { eng.setMood(mood); idleQueue(eng.musicWarmList().concat(eng.prewarmList())); }
   };
-  A.duck = function (sec) { if (eng && eng.mus.on) eng.duck(sec == null ? 1.5 : sec, 0.3); };
+  A.duck = function (sec, depth) { if (eng && eng.mus.on) eng.duck(sec == null ? 1.5 : sec, depth || 0.3); };
   A.state = function () { return { ctx: ctx ? ctx.state : 'none', sound: st.sound, music: st.music, mood: st.mood }; };
   // for offline tests
   A._Engine = Engine; A._MOODS = MOODS; A._SFX = Object.keys(SFX);

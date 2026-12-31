@@ -187,11 +187,23 @@ function align(text, v){
 /* ---------- тракт показа ---------- */
 const bytes = u => { const s = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; };
 const decode = (ctx, ab) => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, e => no(e || Error('decode'))); if (p && p.catch) p.catch(no); });
-const loud = b => { const x = b.getChannelData(0), st = Math.max(1, Math.floor(x.length / 4e5)); let s = 0, n = 0; for (let i = 0; i < x.length; i += st){ s += x[i] * x[i]; n++; } return Math.sqrt(s / n) || .1; };
+/* свой трек часто начинается почти неслышно («тихое начало»): под голосом такое пропадает.
+   Подтягиваем тихие места, оставляя рост, и пропускаем пустоту в начале. Возвращает, с какой секунды играть. */
+function level(b, T){
+  const sr = b.sampleRate, N = b.numberOfChannels, X = []; for (let c = 0; c < N; c++) X.push(b.getChannelData(c));
+  const n = Math.max(1, Math.ceil(b.duration)), e = new Float32Array(n), pk = new Float32Array(n);
+  for (let i = 0; i < n; i++){ let q = 0, k = 0; const to = Math.min(b.length, (i + 1) * sr); for (const x of X) for (let j = i * sr; j < to; j += 4){ const v = x[j]; q += v * v; k++; if (v > pk[i]) pk[i] = v; else if (-v > pk[i]) pk[i] = -v; } e[i] = k ? q / k : 0; }
+  const all = Math.sqrt(e.reduce((a, v) => a + v, 0) / n) || .1, loc = Array.from(e, (_, i) => { let q = 0, k = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++){ q += e[j]; k++; } return Math.sqrt(q / k); });
+  const g = loc.map((v, i) => Math.min(45, T / (Math.pow(all, .15) * Math.pow(Math.max(v, all * .008), .85)), 1.1 / (pk[i] || .01)));
+  for (const x of X) for (let i = 0; i < b.length; i++){ const t = i / sr - .5, k = Math.floor(t), f = t - k, a = g[k < 0 ? 0 : k], z = g[Math.min(n - 1, k + 1)]; x[i] *= a + (z - a) * f; }
+  let s = 0; while (s < n - 10 && Math.sqrt(e[s]) < all * .008) s++; return Math.max(0, s - .3);
+}
+/* громкость музыки: выбор человека; под голосом музыка тише, но слышна */
+const VOL = {low: .42, mid: .78, high: 1.25}, LOW = .72;
 /* звук слышен и в беззвучном режиме, пока идёт фильм */
 const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch(e){} };
 const KINDS = ['rise', 'calm', 'own', 'off'];
-const cfg = D => { const m = D.filmMix && typeof D.filmMix === 'object' && !Array.isArray(D.filmMix) ? D.filmMix : (D.filmMix = {}); if (!KINDS.includes(m.music) || m.music === 'own' && !m.own) m.music = 'rise'; return m; };
+const cfg = D => { const m = D.filmMix && typeof D.filmMix === 'object' && !Array.isArray(D.filmMix) ? D.filmMix : (D.filmMix = {}); if (!KINDS.includes(m.music) || m.music === 'own' && !m.own) m.music = 'rise'; if (!VOL[m.vol]) m.vol = 'mid'; return m; };
 
 let live = null;
 function Mix(D, H){
@@ -203,7 +215,7 @@ function Mix(D, H){
   /* резкие удары мягко упираются в потолок, без хруста */
   const clip = ctx.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++){ const x = i / 1024 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < .7 ? a : .7 + .27 * Math.tanh((a - .7) / .27)); } clip.curve = cv;
   hp.type = 'highpass'; hp.frequency.value = 85; vc.threshold.value = -22; vc.ratio.value = 3; vc.attack.value = .006; vc.release.value = .16;
-  mus.connect(duck); duck.connect(lim); vin.connect(hp); hp.connect(vc); vc.connect(lim); lim.connect(clip); clip.connect(master); master.connect(ctx.destination); mus.gain.value = .72;
+  mus.connect(duck); duck.connect(lim); vin.connect(hp); hp.connect(vc); vc.connect(lim); lim.connect(clip); clip.connect(master); master.connect(ctx.destination); mus.gain.value = VOL[m.vol];
   let score = null, own = null, voice = null, src = null, vt0 = 0, dead = false, started = false, cur = 'now'; const clips = {}, data = {};
   const load = async n => data[n] || (data[n] = (async () => { const r = await H.audioFile(n); return r ? decode(ctx, bytes(r)) : null; })().catch(() => null));
   const wake = () => { if (!dead && ctx.state !== 'running') ctx.resume().catch(() => {}); };
@@ -214,17 +226,24 @@ function Mix(D, H){
   function speak(b, info, off, low){
     hushOff(); const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + .03; s.buffer = b; g.gain.value = clamp(.16 / (info.rms || .1), .5, 9); s.connect(g); g.connect(vin); s.start(t, off || 0); src = s; vt0 = t - (off || 0);
     duck.gain.cancelScheduledValues(t); hush(t, low);
-    info.pauses.forEach(p => { if (p.e - p.s > 1.1 && vt0 + p.s > t){ hush(vt0 + p.s + .15, .62, .35); hush(vt0 + p.e - .25, low, .1); } });
-    hush(vt0 + info.end + .1, 1, .5); if (calm()) try { H.audio.duck(info.end - (off || 0)); } catch(e){}
+    info.pauses.forEach(p => { if (p.e - p.s > 1.1 && vt0 + p.s > t){ hush(vt0 + p.s + .15, .88, .35); hush(vt0 + p.e - .25, low, .1); } });
+    hush(vt0 + info.end + .1, 1, .5); if (calm()) try { H.audio.duck(info.end - (off || 0), LOW); } catch(e){}
     return new Promise(r => { s.onended = () => r(src === s); });
   }
   function hushOff(){ if (src){ const s = src; src = null; try { s.stop(); } catch(e){} } }
+  let ownP = null;
+  const track = () => ownP || (ownP = (async () => {
+    let b = await load(m.own); if (!b && !dead){ delete data[m.own]; await new Promise(r => setTimeout(r, 400)); b = await load(m.own); }
+    if (b) own = {b, from: level(b, .15)}; return own;
+  })());
+  const built = () => prepare().then(() => { if (dead) return; score = Score(ctx, mus, {voiced: !!voice}); score.go(cur); }).catch(() => {});
   const me = {
     /* всё, что должно быть готово до первого кадра */
     async ready(names){
       const jobs = [];
       if (m.music === 'rise') jobs.push(Promise.race([prepare().catch(() => null), new Promise(r => setTimeout(r, 3500))]));
-      if (m.music === 'own') jobs.push(load(m.own).then(b => { own = b; }));
+      /* свой трек ждём недолго: не успел, вступит позже, а не пропадёт */
+      if (m.music === 'own') jobs.push(Promise.race([track(), new Promise(r => setTimeout(r, 5000))]));
       if (m.voice) jobs.push(load(m.voice).then(b => { if (b && b.duration > 1.5){ const a = analyse(b); if (a.rms > .0008) voice = Object.assign(a, {b, subs: align(m.text, a)}); } }));
       (names || []).forEach(n => jobs.push(load(n).then(b => { if (b) clips[n] = {b, a: analyse(b)}; })));
       await Promise.all(jobs); return !dead;
@@ -232,17 +251,20 @@ function Mix(D, H){
     voice: () => voice,
     start(){
       if (dead || started) return; started = true; wake();
-      if (m.music === 'own' && own){ const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = own; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(clamp(.15 / loud(own), .25, 2.5), t + .8); s.connect(g); g.connect(mus); s.start(); }
+      if (m.music === 'own') track().then(o => {
+        if (dead) return; if (!o){ H.toast && H.toast('Твой трек не открылся, играет встроенный. Добавь файл ещё раз'); return built(); }
+        const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = o.b; s.loop = true; s.loopStart = o.from; s.loopEnd = o.b.duration; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .8); s.connect(g); g.connect(mus); s.start(t, o.from);
+      });
       else if (m.music === 'calm'){ try { H.audio.setMusic(true); } catch(e){} }
       /* инструменты не успели к началу: музыка вступит, как только будут готовы */
-      else if (m.music !== 'off') prepare().then(() => { if (dead) return; score = Score(ctx, mus, {voiced: !!voice}); score.go(cur); }).catch(() => {});
+      else if (m.music !== 'off') built();
     },
     act(a){ cur = a === 'today' ? 'end' : a; if (score) score.go(cur); if (calm()) try { H.audio.setMood(a === 'future' || a === 'today' ? 'day' : 'night'); } catch(e){} },
     rise(s){ if (score) score.rise(s); },
     /* сдвинуть длину сцены так, чтобы склейка попала в долю */
     left(s){ return score && !voice ? score.left(s) : s; },
-    narrate(off){ if (voice) speak(voice.b, voice, off, .4); }, pos: () => ctx.currentTime - vt0,
-    has: n => !!clips[n], say: n => speak(clips[n].b, clips[n].a, 0, .4),
+    narrate(off){ if (voice) speak(voice.b, voice, off, LOW); }, pos: () => ctx.currentTime - vt0,
+    has: n => !!clips[n], say: n => speak(clips[n].b, clips[n].a, 0, LOW),
     hushVoice(){ if (!src) return; hushOff(); const t = ctx.currentTime; duck.gain.cancelScheduledValues(t); hush(t, 1, .4); },
     /* мягко увести звук и закрыть */
     kill(slow){
@@ -251,7 +273,7 @@ function Mix(D, H){
       if (calm()) try { H.audio.setMusic(false); } catch(e){}
       document.removeEventListener('visibilitychange', vis); document.removeEventListener('click', wake, true);
       setTimeout(() => { hushOff(); ctx.close().catch(() => {}); if (!live) session('auto'); }, d * 1000 + 80);
-    }, _ctx: ctx, _tap: lim, _score: () => score
+    }, _ctx: ctx, _tap: lim, _mus: duck, _voc: vc, _score: () => score
   };
   return live = me;
 }

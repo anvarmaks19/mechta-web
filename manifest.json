@@ -1,6 +1,6 @@
 {
- "version": 16,
- "built": "2026-12-31T14:58:26+00:00",
+ "version": 17,
+ "built": "2026-12-31T15:41:39+00:00",
  "minNative": 0,
  "files": [
   {
@@ -10,7 +10,7 @@
   },
   {
    "path": "version.json",
-   "sha256": "e9cdafd3fee96e5b9c74d794696abc51f1634c46930ab6ab58658d7f90179294",
+   "sha256": "d0194542d9411ad777ed1ad7919c6f70a8e74d1eb0dc321bbcd885ce8b5a29cb",
    "size": 16
   },
   {
@@ -75,8 +75,8 @@
   },
   {
    "path": "js/audio.js",
-   "sha256": "82f07ef3aced412a7e561fa933093c12e967c8937e549ca2204e204204fbd261",
-   "size": 48135
+   "sha256": "b1e825a32abf701b4f1b14ae997a50b13c8c51fbd00e08e8085368d71c501a43",
+   "size": 48151
   },
   {
    "path": "js/call.js",
@@ -100,8 +100,8 @@
   },
   {
    "path": "js/film.js",
-   "sha256": "9058720c76be15b03f68624d8e9e9d6f087315c5a13df4ec61a3aa2d218031ce",
-   "size": 68847
+   "sha256": "ae05901b7bd7080adb9448c62cb8729d41609511096782eedfd1daa1eabacb5e",
+   "size": 69459
   },
   {
    "path": "js/guide.js",
@@ -110,8 +110,8 @@
   },
   {
    "path": "js/help.js",
-   "sha256": "1b9f87acad82c3c1fb63bdc96b14fef9c982dadd9ae1917d38b2aa315d97d9ac",
-   "size": 32884
+   "sha256": "e7857df4d022d6a5bba610869fb6808a07645c0b135e14d8eb502c1844f02e07",
+   "size": 32955
   },
   {
    "path": "js/live.js",
@@ -150,8 +150,8 @@
   },
   {
    "path": "js/score.js",
-   "sha256": "cb4071bda4686081210291b42229f5f34236835ec6e66c43d0236bbbd948c952",
-   "size": 25625
+   "sha256": "d3f93b87e931b69c4871fe47321adb2b5d591604ba1b15d11ea064bf292fc81c",
+   "size": 27889
   },
   {
    "path": "js/steps.js",

@@ -489,7 +489,7 @@ function Player(container, D, script, o, resolve){
     return new Promise(r => { const im = new Image(); im.onload = () => { dims[u] = {w:im.naturalWidth, h:im.naturalHeight}; r(); }; im.onerror = r; im.src = u; if (im.decode) im.decode().then(r, r); });
   }).catch(() => {})));
   const clips = D.film.map(f => f.voice).filter(Boolean), sound = mix ? mix.ready(clips).catch(() => {}) : null;
-  Promise.all([Promise.race([load, new Promise(r => later(r, 2500))]), sound && Promise.race([sound, new Promise(r => later(r, 7000))])]).then(() => {
+  Promise.all([Promise.race([load, new Promise(r => later(r, 2500))]), sound && Promise.race([sound, new Promise(r => later(r, 20000))])]).then(() => {
     if (dead) return;
     vo = mix && mix.voice();
     scenes = vo ? buildVoiced(script.title, script, D, urls, vo) : buildScenes(script, D, o, urls);
@@ -797,7 +797,8 @@ function soundHTML(D){
   const m = Score.cfg(D), b = (a, t, x) => '<button type="button" data-a="' + a + '"' + (x || '') + '>' + t + '</button>';
   const about = {rise:'Начинается тихо и разгоняется к «Через год».', calm:'Негромкое пианино, без барабанов.', own:'Играет «' + esc(m.ownName || 'Моя музыка') + '».', off:'Только голос и тишина.'}[m.music];
   return '<div class="fme-snd"><b>Музыка</b><div class="fme-seg fme-seg2" role="group" aria-label="Музыка фильма">' + TRACKS.map(t => '<button type="button" class="' + (m.music === t[0] ? 'on' : '') + '" data-a="fmMusic" data-v="' + t[0] + '" aria-pressed="' + (m.music === t[0]) + '">' + t[1] + '</button>').join('') + '</div><p>' + about + '</p>' +
-    '<div class="fme-ctl">' + (m.music === 'off' ? '' : b('fmHear', 'Послушать', ' class="fme-on" id="fmHear"')) + (m.music === 'own' ? b('fmOwn', 'Другой файл') : '') + '</div></div>' +
+    '<div class="fme-ctl">' + (m.music === 'off' ? '' : b('fmHear', 'Послушать', ' class="fme-on" id="fmHear"')) + (m.music === 'own' ? b('fmOwn', 'Другой файл') : '') + '</div>' +
+    (m.music === 'off' || m.music === 'calm' ? '' : '<p>Громкость музыки</p><div class="fme-seg fme-seg2" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Громкость музыки">' + [['low', 'Тише'], ['mid', 'Обычно'], ['high', 'Громче']].map(t => '<button type="button" class="' + (m.vol === t[0] ? 'on' : '') + '" data-a="fmVol" data-v="' + t[0] + '" aria-pressed="' + (m.vol === t[0]) + '">' + t[1] + '</button>').join('') + '</div>') + '</div>' +
     '<div class="fme-snd"><b>Мой голос на весь фильм</b><p>' + (m.voice ? 'Записан, ' + mmss(m.vdur) + '. Кадры идут под твои слова, музыка сама становится тише.' : 'Прочитай текст «Как ты живёшь» одной записью. Кадры встанут под твои слова, музыка будет играть тише.') + '</p>' +
     '<div class="fme-ctl">' + (m.voice ? b('play', 'Слушать', ' class="fme-on" data-f="' + esc(m.voice) + '"') + b('fmTell', 'Перезаписать') + '<span class="fme-sp"></span>' + b('fmTellDel', 'Удалить', ' class="fme-del"') : b('fmTell', 'Записать голос', ' class="fme-on"')) + '</div></div>';
 }
@@ -862,6 +863,7 @@ const actions = {
     if (v === 'own' && !m.own) return actions.fmOwn();
     m.music = v; H.haptic && H.haptic('light'); refresh();
   },
+  fmVol: el => { hush(); Score.cfg(H.D).vol = el.dataset.v; H.haptic && H.haptic('light'); refresh(); },
   fmOwn: () => {
     hush(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.mp3,.m4a,.wav,.aac'; inp.style.display = 'none'; document.body.append(inp);
     inp.onchange = async () => {
