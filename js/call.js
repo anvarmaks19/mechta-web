@@ -55,7 +55,11 @@ function rec(v){
     const k = w === 'hard' ? '' : dateOf(w), c = {id:H.uid('c'), file:r.file, dur:r.dur, text:r.text || '', made:H.today(), when:w, at:k ? stamp(k) : null};
     list().push(c); D.callHide = H.today(); H.save(); H.render(); H.haptic('success');
     H.sheet('<div class="cap">Звонок себе</div><h1 class="step-h">Записано</h1><p class="step-p">' + (k ? 'Телефон напомнит ' + full(k) + ' в ' + HOUR + ':00, и ты возьмёшь трубку.' : 'Позвонит сам, когда станет трудно. Пусть это будет не скоро.') +
-      (H.notifyOn() ? '' : ' Уведомления сейчас выключены, поэтому звонок появится, только когда откроешь приложение.') + '</p><button class="btn" data-a="caTry" data-v="' + c.id + '">Показать, как это будет</button><button class="link" data-a="closeSheet" style="width:100%">Готово</button>');
+      (H.notifyOn() ? '' : ' Уведомления сейчас выключены, поэтому звонок появится, только когда откроешь приложение.') + '</p><button class="btn" data-a="caTry" data-v="' + c.id + '">Показать, как это будет</button><button class="link" data-a="closeSheet" style="width:100%">Готово</button><p class="step-p" id="catx" style="text-align:center">Телефон переводит голос в текст, не закрывай приложение</p>');
+    if (r.later) r.later.then(t => {
+      if (t && list().includes(c)){ c.text = t; H.save(); }
+      const n = $('#catx'); if (n) n.textContent = t ? 'Текст готов' : 'Текст разобрать не вышло, голос сохранён';
+    });
   }, Infinity);
 }
 

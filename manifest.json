@@ -1,6 +1,6 @@
 {
- "version": 13,
- "built": "2026-12-31T13:40:06+00:00",
+ "version": 14,
+ "built": "2026-12-31T13:43:18+00:00",
  "minNative": 0,
  "files": [
   {
@@ -10,7 +10,7 @@
   },
   {
    "path": "version.json",
-   "sha256": "505efa75d35e6d9796230baad823af7310f2bb073ac6a874198f501f034fb90c",
+   "sha256": "07ee4cc834bc23574dfc5d6908fd9a58bbf9ce20c302f212002d1554bd95e566",
    "size": 16
   },
   {
@@ -80,8 +80,8 @@
   },
   {
    "path": "js/call.js",
-   "sha256": "faa5e8cc41241eed0003da53f9d167f84d8d2a1c8aa73ceaa2463bb92447cd32",
-   "size": 15997
+   "sha256": "ba1e865c483dbcd0543786e67794e13196a0ab9debc312549c9c012281ed0223",
+   "size": 16421
   },
   {
    "path": "js/cloud.js",
@@ -115,8 +115,8 @@
   },
   {
    "path": "js/m4.js",
-   "sha256": "770240a8acd3a02746d46f28c1e211ff255e4ab07f62f3f5e9f698c402b835d9",
-   "size": 91105
+   "sha256": "231964f581eddebf949f2c86747d6090431a5bb5895393826f4da22aeb73d60b",
+   "size": 91416
   },
   {
    "path": "js/ota.js",

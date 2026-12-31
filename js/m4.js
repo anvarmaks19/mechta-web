@@ -630,8 +630,13 @@ async function recToggle(){
   } else {
     recOn = false; clearInterval(recTick); box && box.classList.remove('on');
     const el = $('#rtm'); if (el) el.textContent = 'Сохраняю…';
-    /* расшифровка рассчитана на минуту; длинную запись сохраняем сразу, без текста */
-    recBusy = true; const r = await call('recStop', {transcribe: !document.hidden && Date.now() - recT0 < 58000}); recBusy = false; recFree();
+    /* звонок себе сохраняем сразу, текст допишется, когда телефон его разберёт: долгая расшифровка не должна стоить записи */
+    if (recLong()){
+      const dur = (Date.now() - recT0) / 1000, text = call('recStop', {transcribe:true}); recFree(); closeSheet();
+      if (window.__recDone) window.__recDone({file:window.__recName, dur, text:'', later:text.then(x => x && x.text || '')});
+      return;
+    }
+    recBusy = true; const r = await call('recStop', {transcribe:true}); recBusy = false; recFree();
     closeSheet(); if (!r.ok) toast('Запись не сохранилась');
     if (r.ok && window.__recDone) window.__recDone({file:r.name || window.__recName, dur:r.dur||0, text:r.text||''});
   }
