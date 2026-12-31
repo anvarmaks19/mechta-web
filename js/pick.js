@@ -4,6 +4,12 @@
 (function(){
 'use strict';
 if (window.__pick) return;
+/* Google не даёт входить внутри приложений, его окно остаётся белым: сразу возвращаемся назад */
+if (/(^|\.)google\.[a-z.]+$/.test(location.hostname)){
+  try { window.webkit.messageHandlers.pick.postMessage({type:'state', state:'wall'}); } catch(e){}
+  if (history.length > 1) history.back(); else location.replace('https://www.pinterest.com/login/');
+  return;
+}
 let on = false, left = 0; const got = new Map();
 const send = m => { try { window.webkit.messageHandlers.pick.postMessage(m); } catch(e){ (window.__sent = window.__sent || []).push(m); } };
 const big = r => r.width >= 70 && r.height >= 70;
@@ -28,35 +34,48 @@ const idOf = u => u.replace(/^.*?\/\/i[\w-]*\.pinimg\.com\/[^/]+\//, '');
 function mark(img, v){ img.style.outline = v ? '6px solid #FFC531' : ''; img.style.outlineOffset = v ? '-6px' : ''; img.style.opacity = v ? '.72' : ''; }
 /* ---------- вход ---------- */
 const shown = e => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 40 && r.height > 40 && getComputedStyle(e).visibility !== 'hidden'; };
+/* «Поздравляем! Вы готовы к работе» с кнопкой «Продолжить в браузере»: вход уже выполнен, хотя адрес ещё от входа */
+const DONE = /продолжить в браузере|continue (in|on|with|to)( the| your)? browser|continue on web/i;
+function done(){
+  if ([...document.querySelectorAll('input')].some(shown)) return false;
+  return [...document.querySelectorAll('button,a,[role=button]')].some(e => DONE.test(e.textContent || '') && shown(e));
+}
 function state(){
-  if (/^\/(login|signup|password|reset)/.test(location.pathname)) return 'auth';
+  if (/^\/(login|signup|password|reset)/.test(location.pathname)) return done() ? 'ok' : 'auth';
   if ([...document.querySelectorAll('[data-test-id="mobile-signup-mask"],[data-test-id="continue-email-button"],[role=dialog] [data-test-id="google-connect-button"]')].some(shown)) return 'wall';
   return document.querySelector('[data-test-id="login-button"],[data-test-id="signup-button"]') ? 'guest' : 'ok';
 }
-let st = '', calm = 0, card = null, typing = false;
+let st = '', calm = 0, card = null, typing = false, google = false;
+const MAIL = 'Войти по почте', NOPASS = 'Нет пароля? Создать';
 const T = {
-  wall: ['Pinterest показывает фото только после входа. Это нужно один раз.', 'Войти по почте'],
-  auth: ['Входи по почте и паролю: кнопка Google внутри приложений обычно не работает. Нет пароля? Нажми «Forgot password?» («Забыли пароль?») и задай его на ту же почту.', '']
+  wall: () => [google ? 'Через Google здесь войти нельзя: Google не пускает вход внутри приложений. Войди по почте, это один раз.' : 'Фото появятся после входа. Войди по почте, это один раз. Google внутри приложений не пускает.', [[MAIL, '/login/'], [NOPASS, '/password/reset/']]],
+  auth: () => /^\/login/.test(location.pathname) ? [(google ? 'Через Google здесь войти нельзя. ' : '') + 'Введи почту и пароль от Pinterest. Всегда входил через Google? Сначала создай пароль на ту же почту.', [[NOPASS, '/password/reset/']]] : null
 };
+/* карточка вверху: внизу её перекрывала панель приложения */
 function tip(){
-  const t = typing ? null : T[st];
+  const t = typing || !T[st] ? null : T[st](), key = t ? st + google + location.pathname : '';
   if (!t){ if (card) card.remove(); card = null; return; }
-  if (card && card.isConnected && card.dataset.st === st) return;
+  if (card && card.isConnected && card.dataset.key === key) return;
   if (card) card.remove();
-  card = document.createElement('div'); card.id = '__tip'; card.dataset.st = st;
-  card.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;z-index:2147483647;background:#17263B;color:#fff;border-radius:18px;padding:14px 16px;font:500 15px/1.4 -apple-system,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)';
+  card = document.createElement('div'); card.id = '__tip'; card.dataset.key = key;
+  card.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:2147483647;background:#17263B;color:#fff;border-radius:18px;padding:12px 14px;font:500 15px/1.35 -apple-system,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)';
   const p = document.createElement('div'); p.textContent = t[0]; card.append(p);
-  if (t[1]){
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = t[1];
-    b.style.cssText = 'display:block;width:100%;margin-top:12px;height:48px;border:0;border-radius:24px;background:#FFC531;color:#17263B;font:700 17px -apple-system,sans-serif';
-    b.addEventListener('click', () => { location.href = '/login/'; }); card.append(b);
-  }
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:10px'; card.append(row);
+  t[1].forEach(([name, to], i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = name;
+    b.style.cssText = 'flex:1;min-height:44px;padding:6px 8px;border:0;border-radius:22px;font:700 15px/1.15 -apple-system,sans-serif;' + (i || t[1].length === 1 ? 'background:#33486A;color:#fff' : 'background:#FFC531;color:#17263B');
+    b.addEventListener('click', () => { location.href = to; }); row.append(b);
+  });
   document.body.append(card);
 }
+/* кнопка Google внутри приложения ведёт на белый экран: гасим её */
+function dim(){ document.querySelectorAll('[data-test-id="google-connect-button"]').forEach(e => { if (e.style.pointerEvents !== 'none'){ e.style.pointerEvents = 'none'; e.style.opacity = '.3'; } }); }
 function look(){ if (!document.body) return; const s = state();
   /* «ok» только если держится: пока страница грузится, кнопок входа на ней тоже ещё нет */
   calm = s === 'ok' && document.readyState !== 'loading' ? calm + 1 : 0; if (s === 'ok' && calm < 4) return;
-  if (s !== st){ st = s; send({type:'state', state:s}); } tip(); }
+  if (s !== st){ st = s; send({type:'state', state:s}); } tip(); if (st === 'wall' || st === 'auth') dim(); }
+/* страница из памяти после «Назад»: приложение уже забыло её состояние */
+window.addEventListener('pageshow', e => { if (e.persisted){ google = true; st = ''; calm = 0; look(); } });
 /* пока человек печатает, подсказка не должна закрывать поле */
 const field = e => !!(e.target && e.target.matches && e.target.matches('input,textarea'));
 document.addEventListener('focusin', e => { if (field(e)){ typing = true; tip(); } });

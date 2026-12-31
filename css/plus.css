@@ -126,3 +126,10 @@ body.over #add{transform:translateY(160%)}
 .hp-s{flex:none;width:52px;height:52px;border-radius:50%;background:var(--sun);color:var(--dark);display:grid;place-items:center}
 .hp-s svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.hp-s[disabled]{opacity:.4}
 @media(prefers-reduced-motion:reduce){.hp-box,.hp-bg,.hp-w i{animation:none}}
+
+/* «Деньги на мечту» со своим фото */
+.mn-own{background:#1B2A3D}
+.mn-ph{position:absolute;inset:0;background:center/contain no-repeat}
+.mn-ph-b{background-size:cover;filter:blur(16px) brightness(.7);transform:scale(1.2)}
+.mn-dim{position:absolute;inset:0;overflow:hidden;filter:grayscale(1) brightness(.62) contrast(.9)}
+.mn-own .mn-fill{background:none}.mn-own .mn-fill::after{content:none}

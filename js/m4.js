@@ -767,7 +767,7 @@ function vDream(){
     '<button class="playbtn" data-a="' + (filmFrames().length ? 'filmOnly' : 'fmAdd') + '" data-v="future" aria-label="Смотреть фильм мечты"><span>' + PLAY + '</span></button>';
   let h = (window.Guide ? Guide.tip('dream') : '') + '<div class="card focus" data-a="editDream" style="--sc:var(--sun)"><div class="cap">Как ты живёшь</div><div class="dream-text' + (String(D.dream || '').length > 170 ? ' long' : '') + '">' + esc(D.dream || 'Пока пусто. Нажми и напиши пару фраз в настоящем времени.') + '</div><div class="links"><span class="link">Изменить</span></div>' + (window.Photo ? Photo.row('dream') : '') + '</div>';
   if (window.Plus) h += Plus.moneyCard();
-  h += '<div class="sec">Фильм мечты</div><p class="soft" style="font-size:15px;line-height:1.45;margin:8px 4px 0">Где ты сейчас, момент решения и жизнь через год. До 4 фото в кадре, фраза и твой голос.</p>';
+  h += '<div class="sec">Фильм мечты</div><p class="soft" style="font-size:15px;line-height:1.45;margin:8px 4px 0">Твой рассказ, твои фото и музыка. Каждое утро, перед первым делом.</p>';
   h += window.Film ? '<div class="card film-ed">' + Film.editorHTML(D) + '</div>' : '';
   h += '<div class="sec">Цель на 30 дней</div><div class="card" data-a="editMonth" style="--sc:var(--leaf)"><div class="cap">Отчёт ' + human(addDays(D.month.start, 29)) + '</div><p style="margin-top:10px">' + (D.month.promise ? '<b>' + esc(D.month.promise) + '</b>' : 'Не задана. Нажми, чтобы задать.') + '</p>' + (window.Photo ? Photo.row('month') : '') + '</div>';
   h += '<div class="sec">Награды для бонуса</div><div class="card" data-a="editRewards" style="--sc:var(--honey)"><div class="cap">Иногда выпадают после «Сдержал»</div><p style="margin-top:10px">' + D.rewards.map(esc).join(' · ') + '</p></div>';
@@ -950,7 +950,8 @@ function onboarding(step){
   } else if (step === 3){
     if (!D.film.length && !ob.filmInit){
       ob.filmInit = true;
-      D.film = sentences(D.dream).slice(0,6).map(t => ({id:uid('f'), img:'', imgs:[], act:'future', text:t, voice:'', dur:0}));
+      if (window.Director && String(D.dream).trim().length >= 40){ Director.apply(D, Director.offline(D)); D.filmPrev = null; }
+      else D.film = sentences(D.dream).slice(0,6).map(t => ({id:uid('f'), img:'', imgs:[], act:'future', text:t, voice:'', dur:0}));
       save();
     }
     over(dots(3,N) + '<h1 class="step-h">Фильм мечты</h1><p class="step-p">К каждой фразе добавь до 4 фото из галереи и скажи её своим голосом. Сейчас хватит пары кадров, остальное добавишь во вкладке «Мечта».</p>' +
@@ -1045,7 +1046,7 @@ const act = {
   kept: (el, e) => { if (el && el.classList && el.classList.contains('hold') && !(e && e.detail === 0)) return; kept(); },
   proofSkip: () => { day().proofSkip = true; save(); drawToday(); render(); },
   readLetter: () => showLetter(false),
-  play: el => { playAllTok++; playVoice(el.dataset.f); },
+  play: el => { playAllTok++; if (window.Film) Film.hush(); playVoice(el.dataset.f); },
   recToggle, newBoss, saveBoss, bossHit, saveHit, bossWon, bossLost,
   newBossAfter: () => { closeSheet(); newBoss(); },
   filmNext: () => window.__filmNext && window.__filmNext(),
@@ -1091,10 +1092,12 @@ if (window.Live){
 if (window.Film){
   Film.init({D, save, refresh: refreshFilmEditor, pickPhoto, pickPhotos, recSheet, fileUrl, playVoice, stopVoice, toast, uid, haptic, today,
     editText: (title, sub, value, onSave) => editText(title, sub, value, onSave),
+    call, sheet, closeSheet, hydrate, audioFile: async name => { const r = await call('getFile', {name, mime:'audio/mp4'}); return r.ok ? r.url : ''; },
     delFile: name => post({type:'delFile', name}),
-    ask: (sys, user, max) => ask(sys, user, max), hasAI,
+    ask: (sys, user, max, eff) => ask(sys, user, max, eff), hasAI,
     audio: A, onWatch: () => act.filmOnly()});
   Object.assign(act, Film.actions);
+  if (window.Director) Object.assign(act, Director.init({D, save, refresh: refreshFilmEditor, toast, uid, haptic, today, ask, hasAI, sheet, closeSheet, hydrate, delFile: name => post({type:'delFile', name})}));
   setTimeout(() => { if (hasAI()) Film.refreshScript(D); }, 4000);   // сюжет готовится заранее, не чаще раза в неделю или после правки кадров
 }
 document.addEventListener('click', e => {

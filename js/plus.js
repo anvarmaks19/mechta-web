@@ -27,8 +27,10 @@ const M = () => { if (!D.money || typeof D.money !== 'object' || Array.isArray(D
 const saved = () => M().list.reduce((s, x) => s + (+x.v || 0), 0);
 const pctOf = () => { const q = M().goal; return q && q.sum ? Math.max(0, Math.min(100, saved() / q.sum * 100)) : 0; };
 let from = null;   // откуда поднимается цвет после взноса
-function picture(kind, p, p0){
+function picture(kind, p, p0, img){
   const a = (PIC[kind] || PIC.home)[1], y = v => (100 - v).toFixed(1) + '%', sv = c => '<svg class="' + c + '" viewBox="0 0 320 190" aria-hidden="true">' + a + '</svg>';
+  /* своё фото вместо чертежа: бледное целиком, цветом закрашена накопленная доля */
+  if (img){ const ph = '<i class="mn-ph mn-ph-b" data-img="' + esc(img) + '"></i><i class="mn-ph" data-img="' + esc(img) + '"></i>'; return '<div class="mn-pic mn-own" data-a="fmView" data-n="' + esc(img) + '" style="--y:' + y(p) + ';--y0:' + y(p0 == null ? p : p0) + '"><div class="mn-dim">' + ph + '</div><div class="mn-fill' + (p0 != null ? ' go' : '') + '">' + ph + '</div><i class="mn-gr"></i></div>'; }
   return '<div class="mn-pic" style="--y:' + y(p) + ';--y0:' + y(p0 == null ? p : p0) + '">' + sv('mn-bp') + '<div class="mn-fill' + (p0 != null ? ' go' : '') + '">' + sv('mn-c') + '</div><i class="mn-gr"></i></div>';
 }
 /* прогноз честный: только когда есть темп хотя бы за две недели */
@@ -46,7 +48,7 @@ function moneyCard(){
   let h = '<div class="sec">Деньги на мечту</div>';
   if (!q) return h + '<div class="card mn" style="--sc:var(--leaf)">' + picture('home', 34) + '<h2>Сколько стоит твоя мечта?</h2><p>Назови сумму и вноси, сколько отложено. Чертёж будет становиться настоящим.</p><button class="btn" data-a="mnGoal" style="--sc:var(--leaf)">Поставить сумму</button></div>';
   const s = saved(), p = pctOf(), p0 = from; from = null;
-  h += '<div class="card mn" style="--sc:var(--leaf)"><div class="cap">' + esc(q.t) + '</div>' + picture(q.pic, p, p0) +
+  h += '<div class="card mn" style="--sc:var(--leaf)"><div class="cap">' + esc(q.t) + '</div>' + picture(q.pic, p, p0, window.Photo ? Photo.last('money') : '') +
     '<div class="mn-sum">' + money(s, q.cur) + '</div><p>из ' + money(q.sum, q.cur) + ', это ' + (p > 0 && p < 1 ? 'меньше 1' : Math.floor(p)) + '%. ' + forecast() + '</p>' +
     (p >= 100 ? '<button class="btn" data-a="mnDone" style="--sc:var(--leaf)">' + H.g('Накопил', 'Накопила', 'Накоплено') + '. Новая мечта</button>' : '<button class="btn" data-a="mnAdd" style="--sc:var(--leaf)">Отложить</button>') +
     '<div class="links"><button class="link" data-a="mnList">' + (m.list.length ? 'История' : 'Уже есть накопления') + '</button><button class="link" data-a="mnGoal">Изменить</button></div>' + (window.Photo ? Photo.row('money') : '') + '</div>';

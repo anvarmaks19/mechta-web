@@ -68,6 +68,7 @@ function migrate(D){
     if (typeof f.voice !== 'string') f.voice = '';
     f.dur = +f.dur || 0;
   });
+  if (window.Score) Score.cfg(D);
   const s = D.filmScript;
   if (s != null && (typeof s !== 'object' || !Array.isArray(s.scenes))) D.filmScript = null;
   return D;
@@ -79,7 +80,7 @@ function sig(D){
 }
 function needsScript(D){
   const s = D && D.filmScript;
-  if (!D || !(D.film || []).some(usable)) return false;
+  if (!D || !(D.film || []).some(usable) || isStory(D)) return false;
   if (!s || !Array.isArray(s.scenes) || !s.scenes.length || !s.made) return true;
   if (s.sig !== sig(D)) return true;
   return between(s.made, today()) >= 7;
@@ -139,6 +140,20 @@ function scriptPrompt(D, o){
   return {system, user, maxTokens:1400};
 }
 
+/* фильм из рассказа (js/director.js): без служебных актов, сразу история */
+function storyScript(D){
+  const st = D.filmStory, d = defaultToday(), kept = +D.kept || 0, sc = [];
+  const own = D.film.filter(f => usable(f) && !f.story && f.act !== 'future'), tale = D.film.filter(f => usable(f) && own.indexOf(f) < 0);
+  const day = Math.floor(between('2024-01-01', today()));
+  const lines = kept ? ['Сдержано обещаний: ' + kept + '. Каждое ведёт сюда.', 'Уже ' + kept + ' раз слово сдержано. Дальше так.', 'Счёт открыт: ' + kept + '. Сегодня может стать больше.'] : ['Всё это начинается с одного обещания.', 'Первый шаг можно сделать сегодня.'];
+  own.forEach(f => sc.push({frameId:f.id, act:f.act, kind:'frame', title:'', line:''}));
+  sc.push({frameId:null, act:'now', kind:'title', title:st.hook || 'Вот куда я иду', line:lines[day % lines.length]});
+  tale.forEach(f => sc.push({frameId:f.id, act:'future', kind:'frame', title:'', line:''}));
+  const f = st.fin && day % 2 === 0 ? st.fin : null;
+  sc.push({frameId:null, act:'future', kind:'today', title:f ? f.t : d.t, line:f ? f.l || d.l : d.l});
+  return {story:1, made:st.made, src:st.src, title:st.title, scenes:sc};
+}
+const isStory = D => !!(window.Director && D.filmStory && D.film.some(f => f.story));
 function defaultToday(){
   return pick([
     {t:'Всё решает сегодня', l:'Год складывается из таких дней. Выбери одно обещание и сдержи его.'},
@@ -263,13 +278,14 @@ async function refreshScript(D, o){
 
 /* ---------- плеер ---------- */
 const KB = [
-  {f:[1.05, 0, 0],   t:[1.17, -2.5, -2]},   // наезд к левому верху
-  {f:[1.18, 3, 1],   t:[1.06, -1.5, 0]},    // отъезд с панорамой влево
-  {f:[1.12, -4, 0],  t:[1.12, 4, 0]},       // панорама вправо
-  {f:[1.14, 0, 4],   t:[1.08, 0, -3]},      // подъём
-  {f:[1.06, 2, -2],  t:[1.2, -1, 2]},       // наезд вниз-влево
-  {f:[1.2, -2, -3],  t:[1.06, 1, 1]}        // отъезд к центру
+  {f:[1, 0, 0],      t:[1.06, 0, -.8]},   // медленный наезд
+  {f:[1.06, 0, 0],   t:[1, 0, 0]},        // отъезд
+  {f:[1.04, -1, 0],  t:[1.04, 1, 0]},     // панорама вправо
+  {f:[1.05, 0, 1],   t:[1.02, 0, -.6]}    // подъём
 ];
+/* какая доля фото видна, если заполнить им рамку w×h; ниже FIT показываем целиком на размытом фоне */
+const FIT = .9;
+const seen = (d, w, h) => { if (!d || !d.w || !d.h || !w || !h) return 1; const a = d.w / d.h, b = w / h; return Math.min(a / b, b / a); };
 const kbT = a => 'translate(' + a[1] + '%,' + a[2] + '%) scale(' + a[0] + ')';
 const SKY = {now:'now', turn:'turn', future:'future', today:'today', open:'now'};
 
@@ -285,7 +301,7 @@ function capSize(t){ const n = String(t||'').length; return n <= 34 ? 'l' : n <=
 
 function buildScenes(script, D, o, urls){
   const byId = {}; D.film.forEach(f => { byId[f.id] = f; });
-  const list = [{kind:'open', act:'now', title:script.title, line:''}];
+  const list = [{kind:'open', act:'now', title:script.title, line:''}], H2 = window.Score ? Score.HALF * 1000 : 1300;
   script.scenes.forEach(s => {
     if (s.kind === 'frame'){
       const f = byId[s.frameId]; if (!f || !usable(f)) return;
@@ -299,29 +315,89 @@ function buildScenes(script, D, o, urls){
     if (s.kind === 'open') s.dur = 3400;
     else if (s.kind === 'today') s.dur = 6800;
     else if (s.kind === 'title') {
-      s.dur = clamp(2400 + nw*260, 3000, 5200);
+      s.dur = clamp(2400 + nw*(script.story ? 150 : 260), 3000, script.story ? 4000 : 5200);
       const nx = list.slice(i+1).find(x => x.kind === 'frame');
       if (nx && nx.act === s.act && nx.imgs.length) s.bgImg = nx.imgs[0];   // титр поверх приглушённого следующего кадра
     } else {
       const text = String(s.f.text||'').trim() || s.line || '';
       s.text = text;
+      /* длинная фраза идёт короткими титрами, каждый держится столько, сколько читается, и меняется в такт */
+      const bt = window.Director ? Director.beatsOf(s.f.text ? s.f : {text}) : [text];
+      if (bt.length > 1 || s.f.story && s.f.text){
+        const vd = s.f.voice ? Math.max(1.5, +s.f.dur || 4) * 1000 : 0, w = bt.map(b => b.length + 5), W = w.reduce((a, x) => a + x, 0);
+        s.beats = bt.map((b, k) => ({text:b, d:vd ? vd * w[k] / W : Math.max(b.length > 13 ? 2 : 1, Math.round((650 + b.length * 46) / H2) + (bt.length === 1 ? 1 : 0)) * H2}));
+        s.voice = s.f.voice || ''; s.vdur = vd; s.dur = s.beats.reduce((a, b) => a + b.d, 0) + (vd ? 900 : 0);
+        s.kb = Array.from({length:Math.max(1, s.imgs.length)}, () => KB[(kbi++) % KB.length]); return;
+      }
       const read = 2000 + text.length * 50;
-      const shots = s.imgs.length > 1 ? s.imgs.length * 2300 : 0;
+      const shots = s.imgs.length > 1 ? s.imgs.length * 2600 : 0;
       s.voice = s.f.voice || '';
       s.vdur = s.voice ? Math.max(1.5, +s.f.dur || 4) * 1000 : 0;
       s.dur = clamp(Math.max(5000, read, shots, s.vdur ? s.vdur + 900 : 0), 5000, s.voice ? 30000 : 13000);
       s.kb = []; for (let k = 0; k < Math.max(1, s.imgs.length); k++) s.kb.push(KB[(kbi++) % KB.length]);
     }
   });
+  if (script.story) moods(list, (s, i) => s.kind === 'frame' && (s.f.story || s.f.act === 'future'), list.map(s => s.dur));
+  const pic = list.filter(s => s.kind === 'frame' && s.imgs.length); if (script.story && pic.length){ list[0].bgImg = pic[0].imgs[0]; list[list.length - 1].bgImg = pic[pic.length - 1].imgs[0]; }
   return list;
 }
+/* музыка по ходу рассказа: тихо, пульс, в полную силу; на самой личной сцене стихает и возвращается */
+function moods(list, isTale, len){
+  const T = list.reduce((a, s, i) => a + (isTale(s, i) ? len[i] : 0), 0) || 1; let t = 0, soft = 0;
+  const last = list.reduce((a, s, i) => isTale(s, i) ? i : a, -1);
+  list.forEach((s, i) => {
+    if (s.kind === 'today'){ s.mood = 'today'; return; }
+    if (!isTale(s, i)){ s.mood = 'now'; return; }
+    const k = t / T; t += len[i]; s.mood = i === last && T > 12000 ? 'future' : k < .2 ? 'now' : k < .42 ? 'turn' : 'future';
+    if (s.f.tone === 'tender' && k > .25 && i !== last && (soft < 2 || list[i-1].mood === 'soft')){ s.mood = 'soft'; soft++; }
+  });
+}
+const length = D => { migrate(D); if (!D.film.some(usable)) return 0; const u = {}; D.film.forEach(f => f.imgs.forEach(n => u[n] = n)); return buildScenes(isStory(D) ? storyScript(D) : D.filmScript && normalize(D.filmScript, D, D.filmScript.src) || offlineScript(D, {}), D, {}, u).reduce((a, s) => a + s.dur, 0); };
 /* план смены фото внутри кадра: что показываем и какую долю времени */
-function shotPlan(imgs){
+function shotPlan(imgs, dims){
   const n = imgs.length;
+  /* две фотографии на экране сразу только когда обе лежачие, иначе от них остались бы полоски */
+  const wide = u => { const d = dims && dims[u]; return !!d && d.w / d.h > .95; };
+  if (n > 2 && !(wide(imgs[1]) && wide(imgs[2]))) return imgs.map((u, k) => ({type:'full', imgs:[u], share:1 / n, enter:k % 2 ? 'push' : 'dissolve'}));
   if (n <= 1) return [{type:'full', imgs:imgs.slice(0,1), share:1}];
   if (n === 2) return [{type:'full', imgs:[imgs[0]], share:.52}, {type:'full', imgs:[imgs[1]], share:.48, enter:'push'}];
   if (n === 3) return [{type:'full', imgs:[imgs[0]], share:.38}, {type:'split', imgs:[imgs[1], imgs[2]], share:.62, enter:'wipe'}];
   return [{type:'full', imgs:[imgs[0]], share:.3}, {type:'split', imgs:[imgs[1], imgs[2]], share:.36, enter:'wipe'}, {type:'full', imgs:[imgs[3]], share:.34, enter:'dissolve'}];
+}
+
+/* голос на весь фильм: кадры встают на те слова, про которые они, остальные заполняют промежутки */
+const stems = t => Array.from(new Set((String(t || '').toLowerCase().replace(/ё/g, 'е').match(/[a-zа-я0-9]+/g) || []).filter(w => w.length > 3).map(w => w.slice(0, 5))));
+function buildVoiced(title, script, D, urls, v){
+  const all = (script ? script.scenes.filter(s => s.kind === 'frame').map(s => D.film.find(f => f.id === s.frameId)) : D.film).filter(f => f && usable(f));
+  const withPh = all.filter(f => (f.imgs || []).some(n => urls[n])), fr = withPh.length ? withPh : all;
+  const LEN = v.end + 1.1, pics = f => (f.imgs || []).filter(n => urls[n]).map(n => urls[n]);
+  const subs = v.subs, ph = subs.map(s => stems(s.text)), taken = {};
+  let segs = [], rest = [];
+  fr.forEach(f => {
+    const st = stems(f.text); let best = -1, bs = 0;
+    if (st.length) ph.forEach((p, i) => { const c = st.filter(w => p.includes(w)).length, k = c / Math.min(st.length, Math.max(2, p.length)); if ((c >= 2 || c === st.length) && k >= .5 && k > bs && !taken[i]){ bs = k; best = i; } });
+    if (best >= 0){ taken[best] = 1; segs.push({t:best ? subs[best].t : 0, f}); } else rest.push(f);
+  });
+  segs.sort((a, b) => a.t - b.t);
+  if (!segs.length){ segs = rest.map((f, i) => ({t:LEN * i / rest.length, f})); rest = []; }
+  if (segs[0].t > 0){ if (segs[0].t > 2.5 && rest.length) segs.unshift({t:0, f:rest.shift()}); else segs[0].t = 0; }
+  const span = i => (i + 1 < segs.length ? segs[i + 1].t : LEN) - segs[i].t;
+  rest.forEach(f => { let b = 0; segs.forEach((s, i) => { if (span(i) > span(b)) b = i; }); if (span(b) >= 5) segs.splice(b + 1, 0, {t:segs[b].t + span(b) / 2, f}); });
+  segs = segs.filter((s, i) => { if (i + 1 < segs.length && span(i) < 1.8){ segs[i + 1].t = s.t; return false; } return true; });
+  // слишком долгий план разбавляем другими фото
+  const pool = []; fr.forEach(f => pics(f).forEach(u => pool.push({f, u}))); let pi = 0; const out = [];
+  segs.forEach((s, i) => {
+    const L = span(i), own = pics(s.f), hold = Math.max(1, own.length) * 8, parts = L > hold * 1.5 && pool.length > own.length ? Math.ceil((L - hold) / 7) : 0, first = parts ? L * hold / (hold + parts * 7) : L;
+    out.push({t:s.t, f:s.f, imgs:own.slice(0, Math.max(1, Math.floor(first / 2.2)))});
+    for (let k = 0; k < parts; k++){ let q, n = 0; do q = pool[pi++ % pool.length]; while (own.includes(q.u) && ++n <= pool.length); out.push({t:s.t + first + k * (L - first) / parts, f:q.f, imgs:[q.u]}); }
+  });
+  let kbi = Math.floor(Math.random() * KB.length);
+  const list = [{kind:'open', act:'now', mood:'now', title, line:'', dur:3400}];
+  out.forEach((s, i) => { const d = (i + 1 < out.length ? out[i + 1].t : LEN) - s.t; list.push({kind:'frame', voiced:1, act:s.f.act, f:s.f, imgs:s.imgs, title:'', line:'', text:'', vt:s.t, dur:d * 1000, kb:Array.from({length:Math.max(1, s.imgs.length)}, () => KB[(kbi++) % KB.length])}); });
+  const td = script && script.scenes.find(s => s.kind === 'today') || {}, d = defaultToday();
+  list.push({kind:'today', act:'future', mood:'today', title:td.title || d.t, line:td.line || d.l, dur:6800});
+  moods(list, s => s.kind === 'frame', list.map(s => s.dur));
+  return list;
 }
 
 let P = null;   // текущий показ
@@ -339,7 +415,8 @@ function play(container, D, opts){
   migrate(D);
   if (!D.film.some(usable)) { o.onEnd && o.onEnd(); return Promise.resolve('empty'); }
   let script = null;
-  if (D.filmScript && D.filmScript.scenes) script = normalize(D.filmScript, D, D.filmScript.src);
+  if (isStory(D)) script = storyScript(D);
+  else if (D.filmScript && D.filmScript.scenes) script = normalize(D.filmScript, D, D.filmScript.src);
   if (!script) script = offlineScript(D, o);
   if (o.ask && (!o.hasAI || o.hasAI()) && needsScript(D)) refreshScript(D, {ask:o.ask}).catch(() => {});   // к следующему показу
   return new Promise(resolve => { P = new Player(container, D, script, o, resolve); });
@@ -356,7 +433,9 @@ function Player(container, D, script, o, resolve){
   const audio = o.audio || {setMusic(){}, setMood(){}, duck(){}, sfx(){}};
   const prevAudio = audio.state ? audio.state() : null;
   const haptic = s => { try { o.haptic && o.haptic(s); } catch(e){} };
-  let dead = false, idx = -1, curEl = null, sceneTok = 0, curAct = '', scenes = [];
+  let dead = false, idx = -1, curEl = null, sceneTok = 0, curAct = '', scenes = [], vo = null, subTok = 0;
+  let mix = null; try { mix = window.Score && o.audioFile ? Score.Mix(D, o) : null; } catch(e){}
+  const dims = {}, quietVoice = () => { subTok++; if (mix) mix.hushVoice(); try { o.stopVoice && o.stopVoice(); } catch(e){} };
 
   const root = document.createElement('div');
   root.className = 'fm' + (RM ? ' fm-rm' : '');
@@ -366,13 +445,13 @@ function Player(container, D, script, o, resolve){
     '<div class="fm-lb fm-lb-t"></div><div class="fm-lb fm-lb-b"></div>' +
     '<div class="fm-top"><div class="fm-prog"></div><div class="fm-row"><div class="fm-act"></div><button class="fm-x" type="button" aria-label="Пропустить фильм">' +
       '<svg viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div></div>' +
-    '<div class="fm-hint">Нажми, чтобы листать</div><div class="fm-flash"></div>';
+    '<div class="fm-sub" aria-live="off"></div><div class="fm-hint">Нажми, чтобы листать</div><div class="fm-flash"></div>';
   if (container){ container.innerHTML = ''; container.appendChild(root); } else document.body.appendChild(root);
   const stage = root.querySelector('.fm-stage'), prog = root.querySelector('.fm-prog'), actEl = root.querySelector('.fm-act');
   requestAnimationFrame(() => root.classList.add('fm-on'));
 
   const onTap = e => {
-    if (dead) return;
+    if (dead || ended) return;
     if (e.target.closest('.fm-x')) { e.stopPropagation(); finish(); return; }
     next(true);
   };
@@ -385,6 +464,7 @@ function Player(container, D, script, o, resolve){
     timers.forEach(clearTimeout); timers.clear();
     anims.forEach(a => { try { a.cancel(); } catch(e){} });
     try { o.stopVoice && o.stopVoice(); } catch(e){}
+    if (mix) mix.kill(ended);
     document.removeEventListener('keydown', onKey);
     root.remove();
     try {
@@ -392,10 +472,10 @@ function Player(container, D, script, o, resolve){
       if (prevAudio && !prevAudio.music) audio.setMusic(false);
     } catch(e){}
   };
+  let ended = false;
   function finish(){
-    if (dead) return;
-    sceneTok++;
-    try { o.stopVoice && o.stopVoice(); } catch(e){}
+    if (dead || ended) return;
+    sceneTok++; ended = true; quietVoice();
     root.classList.add('fm-out');
     later(() => { if (P === me) P = null; me.kill(); o.onEnd && o.onEnd(); resolve('ended'); }, RM ? 200 : 650);
   }
@@ -406,36 +486,54 @@ function Player(container, D, script, o, resolve){
   const load = Promise.all(names.map(n => Promise.resolve(o.fileUrl ? o.fileUrl(n) : '').then(u => {
     if (!u) return;
     urls[n] = u;
-    return new Promise(r => { const im = new Image(); im.onload = im.onerror = r; im.src = u; if (im.decode) im.decode().then(r, r); });
+    return new Promise(r => { const im = new Image(); im.onload = () => { dims[u] = {w:im.naturalWidth, h:im.naturalHeight}; r(); }; im.onerror = r; im.src = u; if (im.decode) im.decode().then(r, r); });
   }).catch(() => {})));
-  Promise.race([load, new Promise(r => later(r, 1800))]).then(() => {
+  const clips = D.film.map(f => f.voice).filter(Boolean), sound = mix ? mix.ready(clips).catch(() => {}) : null;
+  Promise.all([Promise.race([load, new Promise(r => later(r, 2500))]), sound && Promise.race([sound, new Promise(r => later(r, 7000))])]).then(() => {
     if (dead) return;
-    scenes = buildScenes(script, D, o, urls);
+    vo = mix && mix.voice();
+    scenes = vo ? buildVoiced(script.title, script, D, urls, vo) : buildScenes(script, D, o, urls);
+    root.classList.toggle('fm-voiced', !!vo);
     const total = scenes.reduce((a, s) => a + s.dur, 0);
     prog.innerHTML = scenes.map(s => '<i style="flex:' + (s.dur / total).toFixed(4) + '"><b></b></i>').join('');
-    try { audio.setMusic && audio.setMusic(true); audio.setMood && audio.setMood('night'); } catch(e){}
+    if (mix) mix.start(); else try { audio.setMusic && audio.setMusic(true); audio.setMood && audio.setMood('night'); } catch(e){}
     later(() => root.querySelector('.fm-hint') && root.querySelector('.fm-hint').classList.add('fm-gone'), 3200);
     later(() => show(0), RM ? 100 : 700);
   });
 
   function next(manual){
-    if (dead || !scenes.length) return;
-    if (manual){ try { o.stopVoice && o.stopVoice(); } catch(e){} haptic('light'); }
+    if (dead || ended || !scenes.length) return;
+    if (manual){ quietVoice(); haptic('light'); }
     if (idx + 1 >= scenes.length) return finish();
-    show(idx + 1);
+    show(idx + 1, manual);
   }
 
   function transition(prev, s){
     if (!prev) return 'first';
     if (RM) return 'fade';
     if (s.kind === 'today') return 'flash';
-    if (prev.act !== s.act && s.kind !== 'open') return s.act === 'future' ? 'flash' : 'fade';
+    if (s.mood) { if (prev.mood !== s.mood && s.mood === 'future') return 'flash'; if (s.mood === 'future' && s.kind === 'frame' && prev.kind === 'frame') return idx % 3 === 2 ? 'shift' : 'cut'; }
+    else if (prev.act !== s.act && s.kind !== 'open') return s.act === 'future' ? 'flash' : 'fade';
     if (s.kind === 'frame' && prev.kind === 'frame') return idx % 2 ? 'shift' : 'fade';
     return 'fade';
   }
 
-  function show(i){
+  /* подписи к голосу идут своим слоем, кадры меняются под ними */
+  function narrate(from){
+    const my = ++subTok, box = root.querySelector('.fm-sub'); mix.narrate(from);
+    vo.subs.forEach((q, i) => {
+      const nx = vo.subs[i + 1], end = nx ? nx.t : vo.end + .4; if (end <= from + .3) return;
+      later(() => { if (my !== subTok || dead) return; box.innerHTML = '<p class="fm-txt fm-sz-' + capSize(q.text) + '">' + words(q.text, 0, clamp((end - q.t) * 600 / Math.max(1, q.text.split(/\s+/).length), 40, 260), false, false) + '</p>'; fit(box); }, Math.max(0, q.t - from - .12) * 1000);
+    });
+    later(() => { if (my === subTok) box.innerHTML = ''; }, Math.max(0, vo.end - from + .7) * 1000);
+  }
+  const moodOf = s => s.mood || (s.kind === 'today' ? 'today' : s.act);
+
+  function show(i, manual){
     const prevS = scenes[idx], s = scenes[i];
+    if (s.voiced){ if (manual || !prevS || !prevS.voiced) narrate(s.vt); s.dur = Math.max(600, ((scenes[i+1].vt || vo.end + 1.1) - Math.max(s.vt, mix.pos())) * 1000); }
+    else if (vo){ subTok++; root.querySelector('.fm-sub').innerHTML = ''; }
+    if (mix){ const plan = s.dur; mix.act(moodOf(s)); if (!s.voiced && !s.voice && s.kind !== 'today' && s.kind !== 'open'){ s.dur = Math.max(900, mix.left(plan / 1000) * 1000); if (s.beats) s.stretch = s.dur / plan; } const nx = scenes[i+1]; if (nx && moodOf(nx) !== moodOf(s) && moodOf(nx) !== 'today' && !s.voice) mix.rise(s.dur / 1000); }
     idx = i;
     const tok = ++sceneTok;
     const el = render(s);
@@ -449,7 +547,7 @@ function Player(container, D, script, o, resolve){
     const bar = prog.children[i] && prog.children[i].firstChild;
     ani(bar, [{transform:'scaleX(0)'}, {transform:'scaleX(1)'}], {duration:s.dur, easing:'linear', fill:'forwards'});
     // акт и музыка
-    const act = s.kind === 'today' ? 'today' : s.kind === 'open' ? '' : s.act;
+    const act = s.kind === 'today' ? 'today' : s.kind === 'open' || s.voiced || script.story ? '' : s.act;
     if (act !== curAct){
       curAct = act;
       actEl.classList.remove('fm-show');
@@ -458,7 +556,7 @@ function Player(container, D, script, o, resolve){
         actEl.innerHTML = act && act !== 'today' ? '<b>0' + (rankOf(act)+1) + '</b>' + esc(ACT_NAME[act]) : '';
         if (act && act !== 'today') actEl.classList.add('fm-show');
       }, 260);
-      try { audio.setMood && audio.setMood(act === 'future' || act === 'today' ? 'day' : 'night'); } catch(e){}
+      if (!mix) try { audio.setMood && audio.setMood(act === 'future' || act === 'today' ? 'day' : 'night'); } catch(e){}
       if (i > 1) haptic(tr === 'flash' ? 'medium' : 'light');
     }
     root.classList.toggle('fm-open', s.kind === 'today');
@@ -469,12 +567,13 @@ function Player(container, D, script, o, resolve){
     if (s.voice && o.playVoice){
       later(() => {
         if (tok !== sceneTok) return;
-        try { audio.duck && audio.duck(s.vdur / 1000 + 0.6); } catch(e){}
-        Promise.resolve(o.playVoice(s.voice)).then(() => { if (tok !== sceneTok) return; later(() => { voiceDone = true; go(); }, 450); });
+        const own = mix && mix.has(s.voice); if (!own) try { audio.duck && audio.duck(s.vdur / 1000 + 0.6); } catch(e){}
+        Promise.resolve(own ? mix.say(s.voice) : o.playVoice(s.voice)).then(() => { if (tok !== sceneTok) return; later(() => { voiceDone = true; go(); }, 450); });
       }, 420);
       later(() => { voiceDone = true; go(); }, s.dur + 15000);   // страховка, если звук не ответил
     } else voiceDone = true;
     if (s.kind === 'frame') runShots(el, s, tok);
+    if (s.beats) runBeats(el, s, tok);
     if (s.kind === 'today') countUp(el, s);
   }
 
@@ -487,6 +586,7 @@ function Player(container, D, script, o, resolve){
       if (old) ani(old, [{transform:'translateX(0)', opacity:1}, {transform:'translateX(-32%)', opacity:.25}], {duration:820, easing:ease, fill:'forwards'});
       drop(840); return;
     }
+    if (tr === 'cut'){ ani(el, [{opacity:0, transform:'scale(1.045)'}, {opacity:1, transform:'scale(1.02)', offset:.3}, {opacity:1, transform:'scale(1)'}], {duration:460, easing:'ease-out'}); drop(300); return; }
     if (tr === 'flash'){
       const fl = root.querySelector('.fm-flash');
       ani(fl, [{opacity:0}, {opacity:.94, offset:.32}, {opacity:.94, offset:.42}, {opacity:0}], {duration:1100, easing:'ease-out'});
@@ -510,30 +610,33 @@ function Player(container, D, script, o, resolve){
 
   function sky(kind){ return '<div class="fm-sky fm-sky-' + kind + '"></div><div class="fm-leak fm-leak-' + kind + '"></div>'; }
 
+  const back = s => s.bgImg ? '<div class="fm-bgph"><div class="fm-ph" style="background-image:url(&quot;' + esc(s.bgImg) + '&quot;)"></div></div>' : '';
   function render(s){
     const el = document.createElement('div');
     el.className = 'fm-sc fm-k-' + s.kind;
     let h = '';
     if (s.kind === 'open'){
-      h = sky('now') + '<div class="fm-open-box"><div class="fm-over">' + esc('Фильм мечты') + '</div><div class="fm-rule"></div>' +
+      const dn = dayNumber(D, o);
+      h = sky('now') + back(s) + '<div class="fm-open-box"><div class="fm-over">' + (script.story && dn <= 365 ? 'День ' + dn + ' из 365' : 'Фильм мечты') + '</div><div class="fm-rule"></div>' +
         '<h1 class="fm-tt">' + words(s.title, 500, 140, true, false) + '</h1></div>';
     } else if (s.kind === 'title'){
       const nw = String(s.title).split(/\s+/).length;
-      h = sky(SKY[s.act] || 'now') + (s.bgImg ? '<div class="fm-bgph"><div class="fm-ph" style="background-image:url(&quot;' + esc(s.bgImg) + '&quot;)"></div></div>' : '') +
+      h = sky(SKY[s.act] || 'now') + back(s) +
         '<div class="fm-title-box"><h1 class="fm-tt' + (nw > 3 ? ' fm-tt-s' : '') + '">' + words(s.title, 200, 150, true, true) + '</h1>' +
         (s.line ? '<p class="fm-tl">' + words(s.line, 300 + nw*150 + 250, 55, false, false) + '</p>' : '') + '</div>';
     } else if (s.kind === 'today'){
       const n = dayNumber(D, o);
-      h = sky('today') + '<div class="fm-today"><div class="fm-day"><span>День</span><b class="fm-num">' + n + '</b></div>' +
+      h = sky('today') + back(s) + '<div class="fm-today"><div class="fm-day"><span>День</span><b class="fm-num">' + n + '</b></div>' +
         '<h1 class="fm-tt fm-tt-s">' + words(s.title, 900, 140, true, true) + '</h1>' +
         '<p class="fm-tl">' + words(s.line, 1500, 60, false, false) + '</p></div>';
     } else {
       const has = s.imgs.length > 0;
       const step = s.vdur ? clamp(s.vdur * 0.7 / Math.max(1, s.text.split(/\s+/).length), 70, 340) : 90;
-      const art = !has && window.Live && s.text ? Live.svg(Live.offline({promise:s.text}, 'x-0-' + (s.f.id || '')), {key:s.f.id}) : '';
-      h = (has ? '' : art ? '<div class="fm-art">' + art + '</div>' : sky(SKY[s.act] || 'future')) + '<div class="fm-shots"></div><div class="fm-shade' + (has || art ? '' : ' fm-shade-soft') + '"></div>' +
+      const said = s.text || (s.voiced ? s.f.text : '');
+      const art = !has && !s.f.story && window.Live && said ? Live.svg(Live.offline({promise:said}, 'x-0-' + (s.f.id || '')), {key:s.f.id}) : '';
+      h = (has ? '' : art ? '<div class="fm-art">' + art + '</div>' : sky(s.mood ? {soft:'turn', now:'now', turn:'turn'}[s.mood] || 'future' : SKY[s.act] || 'future')) + '<div class="fm-shots"></div><div class="fm-shade' + (has || art ? '' : ' fm-shade-soft') + '"></div>' +
         '<div class="fm-cap' + (has || art ? '' : ' fm-cap-mid') + '">' + (s.title ? '<div class="fm-over">' + esc(s.title) + '</div>' : '') +
-        '<p class="fm-txt fm-sz-' + capSize(s.text) + '">' + words(s.text, 450, step, false, false) + '</p></div>';
+        '<p class="fm-txt fm-sz-' + capSize(s.beats ? s.beats[0].text : s.text) + '">' + words(s.beats ? s.beats[0].text : s.text, s.mood === 'future' ? 80 : 450, s.beats ? Math.min(step, 100) : step, false, false) + '</p></div>';
     }
     el.innerHTML = h;
     // медленная камера по фону титров и неба
@@ -548,7 +651,15 @@ function Player(container, D, script, o, resolve){
     return el;
   }
 
-  function photo(url, kb, dur, ox){
+  function photo(url, kb, dur, ox, half){
+    const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
+    if (!ox && seen(dims[url], w, half ? h * .4 : h) < FIT){
+      const box = document.createElement('div'), bg = document.createElement('div'), im = document.createElement('div'), u = 'url("' + String(url).replace(/"/g, '%22') + '")';
+      box.className = 'fm-fit' + (half ? ' fm-fit-half' : ''); bg.className = 'fm-fit-bg'; im.className = 'fm-fit-im'; bg.style.backgroundImage = im.style.backgroundImage = u; box.append(bg, im);
+      if (!RM) ani(bg, [{transform:'scale(1.25)'}, {transform:'scale(1.4)'}], {duration:dur, easing:'linear', fill:'both'});
+      if (!RM) ani(im, [{transform:'scale(.965)'}, {transform:'scale(1)'}], {duration:dur, easing:'cubic-bezier(.2,.5,.4,1)', fill:'both'});
+      return box;
+    }
     const d = document.createElement('div'); d.className = 'fm-ph';
     d.style.backgroundImage = 'url("' + String(url).replace(/"/g, '%22') + '")';
     if (!RM) ani(d, [{transform:kbT(kb.f)}, {transform:kbT(kb.t)}], {duration:dur, easing:'cubic-bezier(.3,.1,.4,1)', fill:'both'});
@@ -557,10 +668,27 @@ function Player(container, D, script, o, resolve){
     return d;
   }
 
+  /* титры сцены по очереди */
+  function runBeats(el, s, tok){
+    const p = el.querySelector('.fm-txt'); let t = 0;
+    s.beats.forEach((b, k) => {
+      const at = t; t += b.d * (s.stretch || 1); if (!k) return;
+      later(() => {
+        if (tok !== sceneTok || dead) return; p.className = 'fm-txt fm-sz-' + capSize(b.text); p.style.fontSize = '';
+        p.innerHTML = words(b.text, 0, clamp(b.d * .4 / b.text.split(/\s+/).length, 30, 110), false, false); fit(el);
+      }, at);
+    });
+  }
+
   function runShots(el, s, tok){
     const box = el.querySelector('.fm-shots');
     if (!s.imgs.length) return;
-    const plan = shotPlan(s.imgs);
+    let plan = shotPlan(s.imgs, dims);
+    /* титров не меньше, чем фото: каждое фото приходит вместе со своим титром */
+    if (s.beats && s.beats.length >= s.imgs.length && s.imgs.length > 1){
+      const nb = s.beats.length, np = s.imgs.length, sum = s.beats.reduce((a, b) => a + b.d, 0);
+      plan = s.imgs.map((u, k) => ({type:'full', imgs:[u], enter:'cut', share:s.beats.slice(Math.round(k * nb / np), Math.round((k + 1) * nb / np)).reduce((a, b) => a + b.d, 0) / sum}));
+    }
     let t = 0, kbi = 0, prevShot = null;
     plan.forEach((sh, k) => {
       const len = s.dur * sh.share;
@@ -575,8 +703,8 @@ function Player(container, D, script, o, resolve){
           // две половины, едут в разные стороны: параллакс
           sh.imgs.forEach((u, j) => {
             const half = document.createElement('div'); half.className = 'fm-half fm-half-' + j;
-            const kb = j ? {f:[1.14, 3.5, 0], t:[1.14, -3.5, 0]} : {f:[1.14, -3.5, 0], t:[1.14, 3.5, 0]};
-            half.appendChild(photo(u, kb, life));
+            const kb = j ? {f:[1.05, 1.5, 0], t:[1.05, -1.5, 0]} : {f:[1.05, -1.5, 0], t:[1.05, 1.5, 0]};
+            half.appendChild(photo(u, kb, life, '', true));
             node.appendChild(half);
             if (!RM) ani(half, [{clipPath:j ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)'}, {clipPath:'inset(0 0 0 0)'}],
               {duration:760, delay:j * 170, easing:'cubic-bezier(.7,0,.2,1)', fill:'backwards'});
@@ -585,7 +713,8 @@ function Player(container, D, script, o, resolve){
         box.appendChild(node);
         const old = prevShot; prevShot = node;
         if (k === 0) return;
-        if (RM || sh.enter === 'dissolve'){
+        if (!RM && sh.enter === 'cut') ani(node, [{opacity:0}, {opacity:1}], {duration:160, easing:'ease-out', fill:'backwards'});
+        else if (RM || sh.enter === 'dissolve'){
           ani(node, [{opacity:0}, {opacity:1}], {duration:RM ? 400 : 900, easing:'ease-in-out', fill:'backwards'});
         } else if (sh.enter === 'push'){
           ani(node, [{transform:'translateX(100%)'}, {transform:'translateX(0)'}], {duration:760, easing:'cubic-bezier(.65,0,.25,1)'});
@@ -611,7 +740,7 @@ function Player(container, D, script, o, resolve){
     requestAnimationFrame(tick);
   }
 
-  this._debug = {goto: i => { if (scenes[i]) { try { o.stopVoice && o.stopVoice(); } catch(e){} show(i); } }, scenes: () => scenes, index: () => idx};
+  this._debug = {goto: i => { if (scenes[i]) { quietVoice(); show(i, true); } }, mix: () => mix, voice: () => vo, scenes: () => scenes, index: () => idx};
 }
 
 /* ---------- редактор ---------- */
@@ -619,8 +748,7 @@ function frameHTML(f, i, list){
   const sameAct = list.filter(x => x.act === f.act);
   const pos = sameAct.indexOf(f);
   const imgs = f.imgs || [];
-  let ph = imgs.map((n, j) => '<div class="fme-th" data-img="' + esc(n) + '"><button type="button" class="fme-thx" data-a="fmImgDel" data-i="' + i + '" data-j="' + j + '" aria-label="Убрать фото">' +
-    '<svg viewBox="0 0 12 12" width="10" height="10"><path d="M3 3l6 6M9 3L3 9"/></svg></button></div>').join('');
+  let ph = imgs.map((n, j) => '<button type="button" class="fme-th" data-img="' + esc(n) + '" data-a="fmView" data-n="' + esc(n) + '" aria-label="Открыть фото ' + (j + 1) + '"></button>').join('');
   if (imgs.length < MAX_IMGS) ph += '<button type="button" class="fme-th fme-add-ph" data-a="fmImg" data-i="' + i + '" aria-label="Добавить фото">' +
     '<svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 4v12M4 10h12"/></svg>' + (imgs.length ? '' : '<span>Фото</span>') + '</button>';
   return '<div class="fme-fr" data-id="' + esc(f.id) + '">' +
@@ -640,26 +768,60 @@ function editorHTML(D, opt){
   opt = opt || {};
   migrate(D);
   const list = D.film;
-  let h = '<div class="fme">';
+  let h = '<div class="fme">' + (!opt.compact && window.Director ? Director.head(D) : '');
   ACTS.forEach((a, k) => {
     const fr = list.filter(f => f.act === a);
     if (opt.compact && !fr.length && a !== 'future') return;
     h += '<section class="fme-act fme-act-' + a + '"><header><b>0' + (k+1) + '</b><div><h3>' + ACT_NAME[a] + '</h3><p>' + ACT_HINT[a] + '</p></div></header>';
     h += fr.map(f => frameHTML(f, list.indexOf(f), list)).join('');
     if (!fr.length) h += '<p class="fme-none">' + (a === 'future' ? 'Пока пусто. Добавь первый кадр: фото и фразу о жизни мечты.' : 'Можно оставить пустым, фильм сам подпишет этот акт.') + '</p>';
-    if (list.length < 16) h += '<button type="button" class="fme-addfr" data-a="fmAdd" data-v="' + a + '"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M10 4v12M4 10h12"/></svg>Кадр в «' + ACT_NAME[a] + '»</button>';
+    if (list.length < 24) h += '<button type="button" class="fme-addfr" data-a="fmAdd" data-v="' + a + '"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M10 4v12M4 10h12"/></svg>Кадр в «' + ACT_NAME[a] + '»</button>';
     h += '</section>';
   });
   if (!opt.compact){
-    const s = D.filmScript;
+    const s = D.filmScript, tale = isStory(D);
     const ai = s && s.src === 'ai' && !needsScript(D);
-    h += '<div class="fme-script"><div><b>Сюжет</b><p>' + (ai ? 'Собран ИИ ' + humanDate(s.made) + '. Обновится сам через неделю или когда поменяешь кадры.'
+    h += soundHTML(D);
+    if (!tale) h += '<div class="fme-script"><div><b>Сюжет</b><p>' + (ai ? 'Собран ИИ ' + humanDate(s.made) + '. Обновится сам через неделю или когда поменяешь кадры.'
       : 'Собирается из твоих кадров. ' + (canAI() ? 'С ИИ титры будут точнее про тебя.' : 'Подключи ИИ, и титры будут про тебя.')) + '</p></div>' +
       (canAI() ? '<button type="button" data-a="fmScript">' + (ai ? 'Пересобрать' : 'Собрать') + '</button>' : '') + '</div>';
     if (D.film.some(usable)) h += '<button type="button" class="btn fme-watch" data-a="fmWatch"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 2.5v11l9-5.5z"/></svg>Смотреть фильм</button>';
   }
   return h + '</div>';
 }
+/* звук фильма: музыка и голос за кадром */
+const mmss = s => { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + pad(s % 60); };
+const TRACKS = [['rise', 'Мотивация'], ['calm', 'Спокойная'], ['own', 'Своя'], ['off', 'Без музыки']];
+function soundHTML(D){
+  if (!window.Score) return '';
+  const m = Score.cfg(D), b = (a, t, x) => '<button type="button" data-a="' + a + '"' + (x || '') + '>' + t + '</button>';
+  const about = {rise:'Начинается тихо и разгоняется к «Через год».', calm:'Негромкое пианино, без барабанов.', own:'Играет «' + esc(m.ownName || 'Моя музыка') + '».', off:'Только голос и тишина.'}[m.music];
+  return '<div class="fme-snd"><b>Музыка</b><div class="fme-seg fme-seg2" role="group" aria-label="Музыка фильма">' + TRACKS.map(t => '<button type="button" class="' + (m.music === t[0] ? 'on' : '') + '" data-a="fmMusic" data-v="' + t[0] + '" aria-pressed="' + (m.music === t[0]) + '">' + t[1] + '</button>').join('') + '</div><p>' + about + '</p>' +
+    '<div class="fme-ctl">' + (m.music === 'off' ? '' : b('fmHear', 'Послушать', ' class="fme-on" id="fmHear"')) + (m.music === 'own' ? b('fmOwn', 'Другой файл') : '') + '</div></div>' +
+    '<div class="fme-snd"><b>Мой голос на весь фильм</b><p>' + (m.voice ? 'Записан, ' + mmss(m.vdur) + '. Кадры идут под твои слова, музыка сама становится тише.' : 'Прочитай текст «Как ты живёшь» одной записью. Кадры встанут под твои слова, музыка будет играть тише.') + '</p>' +
+    '<div class="fme-ctl">' + (m.voice ? b('play', 'Слушать', ' class="fme-on" data-f="' + esc(m.voice) + '"') + b('fmTell', 'Перезаписать') + '<span class="fme-sp"></span>' + b('fmTellDel', 'Удалить', ' class="fme-del"') : b('fmTell', 'Записать голос', ' class="fme-on"')) + '</div></div>';
+}
+let hear = null;
+function hush(){ const f = hear; hear = null; if (f) Promise.resolve(f).then(s => s && s()); const b = document.getElementById('fmHear'); if (b) b.textContent = 'Послушать'; }
+const sure = (el, t) => { if (el.dataset.sure) return true; const was = el.textContent; el.dataset.sure = 1; el.textContent = t; setTimeout(() => { if (el.isConnected && el.dataset.sure){ delete el.dataset.sure; el.textContent = was; } }, 3500); return false; };
+
+/* просмотр фото: на весь экран, листать, удалить */
+let V = null;
+const allPics = () => [].concat(...(H.D.film || []).map(f => (f.imgs || []).map(n => ({f, n}))));
+function view(name){
+  const L = allPics(); if (!L.length) return unview();
+  let at = Math.max(0, L.findIndex(x => x.n === name));
+  if (!V){ V = document.createElement('section'); V.className = 'fmv'; V.setAttribute('role', 'dialog'); V.setAttribute('aria-modal', 'true'); V.setAttribute('aria-label', 'Фото фильма'); document.body.append(V); }
+  V.innerHTML = '<div class="fmv-top"><span></span><button type="button" data-a="fmViewX" aria-label="Закрыть"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><div class="fmv-row">' + L.map(() => '<div class="fmv-p"><img alt=""></div>').join('') + '</div><div class="fmv-b"><p></p><button type="button" data-a="fmViewDel">Удалить фото</button></div>';
+  const row = V.querySelector('.fmv-row'), del = V.querySelector('[data-a=fmViewDel]');
+  const set = () => {
+    V.querySelector('.fmv-top span').textContent = (at + 1) + ' из ' + L.length; V.querySelector('.fmv-b p').textContent = L[at].f.text || ''; del.dataset.n = L[at].n; delete del.dataset.sure; del.textContent = 'Удалить фото';
+    [at, at + 1, at - 1].forEach(i => { const im = row.children[i] && row.children[i].firstChild; if (im && !im.dataset.on){ im.dataset.on = 1; Promise.resolve(H.fileUrl(L[i].n)).then(u => { if (u) im.src = u; }); } });
+  };
+  row.scrollLeft = at * row.clientWidth; set();
+  row.addEventListener('scroll', () => { const k = clamp(Math.round(row.scrollLeft / Math.max(1, row.clientWidth)), 0, L.length - 1); if (k !== at){ at = k; set(); } }, {passive:true});
+}
+function unview(){ if (V){ V.remove(); V = null; } }
 const MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 function humanDate(k){ const d = parseK(k); return d.getDate() + ' ' + MON[d.getMonth()]; }
 
@@ -685,13 +847,42 @@ const actions = {
     const ns = H.pickPhotos ? await H.pickPhotos(left) : [await H.pickPhoto()].filter(Boolean); if (!ns.length) return;
     add(ns); refresh();
   },
-  fmImgDel: el => {
-    const f = frameAt(el); if (!f) return;
-    const j = +el.dataset.j, n = (f.imgs||[])[j]; if (!n) return;
-    f.imgs.splice(j, 1); syncImg(f);
-    H.delFile && H.delFile(n);
-    refresh();
+  fmView: el => { H.haptic && H.haptic('light'); view(el.dataset.n); },
+  fmViewX: unview,
+  fmViewDel: el => {
+    if (!sure(el, 'Точно удалить?')) return;
+    const L = allPics(), i = L.findIndex(x => x.n === el.dataset.n); if (i < 0) return;
+    const {f, n} = L[i], D = H.D; f.imgs = f.imgs.filter(x => x !== n); syncImg(f);
+    if (!usable(f)) D.film.splice(D.film.indexOf(f), 1);
+    if (!allPics().some(x => x.n === n)){ ((D.filmPrev || {}).film || []).forEach(p => { p.imgs = (p.imgs || []).filter(x => x !== n); p.img = p.imgs[0] || ''; }); H.delFile && H.delFile(n); }
+    const nx = L[i + 1] || L[i - 1]; refresh(); H.toast && H.toast('Фото удалено'); if (nx) view(nx.n); else unview();
   },
+  fmMusic: async el => {
+    const m = Score.cfg(H.D), v = el.dataset.v; hush();
+    if (v === 'own' && !m.own) return actions.fmOwn();
+    m.music = v; H.haptic && H.haptic('light'); refresh();
+  },
+  fmOwn: () => {
+    hush(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.mp3,.m4a,.wav,.aac'; inp.style.display = 'none'; document.body.append(inp);
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; inp.remove(); if (!f) return; H.toast && H.toast('Добавляю музыку…');
+      const r = await Score.importFile(f, H); if (r.err) return H.toast && H.toast(r.err); if (!r.name) return;
+      const m = Score.cfg(H.D), old = m.own; m.own = r.name; m.ownName = r.title; m.music = 'own'; if (old) H.delFile(old); refresh(); H.toast && H.toast('Музыка в фильме');
+    };
+    inp.click();
+  },
+  fmHear: el => { if (hear) return hush(); H.stopVoice && H.stopVoice(); el.textContent = 'Стоп'; hear = Score.preview(H.D, H, () => { hear = null; const b = document.getElementById('fmHear'); if (b) b.textContent = 'Послушать'; }); },
+  fmTell: () => {
+    const D = H.D, text = String(D.dream || '').trim(); hush(); H.stopVoice && H.stopVoice();
+    H.recSheet('Прочитай свой фильм', text ? 'Не спеши и делай паузы между фразами. Ошибся? Просто скажи фразу ещё раз или перезапиши потом.' : 'Расскажи, как ты живёшь через год. Говори сколько хочешь.', v => {
+      if (!v || !v.file) return; if (!(v.dur >= 3)){ H.delFile(v.file); H.toast('Слишком коротко, запиши ещё раз'); return; }
+      const m = Score.cfg(D), old = m.voice; m.voice = v.file; m.vdur = v.dur; m.text = text; if (old) H.delFile(old); refresh(); H.toast('Голос в фильме');
+      /* подписи берём из текста; если сказано было другое, их не показываем */
+      if (v.later) v.later.then(t => { if (m.voice !== v.file) return; const a = stems(t), b = stems(m.text); if (a.length >= 8 && a.filter(w => b.includes(w)).length / a.length < .4){ m.text = ''; H.save(); } });
+    }, Infinity);
+    const rec = document.getElementById('rec'); if (rec && text){ const d = document.createElement('div'); d.className = 'fm-read'; d.textContent = text; rec.before(d); }
+  },
+  fmTellDel: el => { if (!sure(el, 'Точно?')) return; const m = Score.cfg(H.D); H.stopVoice && H.stopVoice(); if (m.voice) H.delFile(m.voice); m.voice = ''; m.vdur = 0; m.text = ''; refresh(); },
   fmAct: el => {
     const f = frameAt(el); if (!f || ACTS.indexOf(el.dataset.v) < 0 || f.act === el.dataset.v) return;
     const D = H.D, a = el.dataset.v;
@@ -704,7 +895,7 @@ const actions = {
   },
   fmText: el => {
     const f = frameAt(el); if (!f || !H.editText) return;
-    H.editText('Фраза кадра', ACT_TEXT_SUB[f.act] || ACT_TEXT_SUB.future, f.text, v => { f.text = v; refresh(); });
+    H.editText('Фраза кадра', ACT_TEXT_SUB[f.act] || ACT_TEXT_SUB.future, f.text, v => { f.text = v; delete f.beats; refresh(); });
   },
   fmVoice: el => {
     const f = frameAt(el); if (!f || !H.recSheet) return;
@@ -717,7 +908,7 @@ const actions = {
   fmUp: el => move(el, -1),
   fmDown: el => move(el, 1),
   fmDel: el => {
-    const D = H.D, f = frameAt(el); if (!f) return;
+    const D = H.D, f = frameAt(el); if (!f || !sure(el, 'Точно?')) return;
     D.film.splice(D.film.indexOf(f), 1);
     if (H.delFile){ (f.imgs||[]).forEach(n => H.delFile(n)); if (f.voice) H.delFile(f.voice); }
     refresh();
@@ -729,7 +920,7 @@ const actions = {
     H.toast && H.toast(ok ? 'Сюжет готов' : 'Не получилось, фильм соберётся из кадров');
     H.refresh && H.refresh();
   },
-  fmWatch: () => { H.onWatch && H.onWatch(); }
+  fmWatch: () => { hush(); H.closeSheet && H.closeSheet(); H.onWatch && H.onWatch(); }
 };
 function move(el, dir){
   const D = H.D, f = frameAt(el); if (!f) return;
@@ -741,8 +932,8 @@ function move(el, dir){
   refresh();
 }
 
-function init(hooks){ H = Object.assign({}, hooks || {}); if (H.D) migrate(H.D); return window.Film; }
+function init(hooks){ H = Object.assign({}, hooks || {}); if (H.D){ migrate(H.D); if (window.Score && H.D.film.some(usable) && Score.cfg(H.D).music === 'rise') setTimeout(() => Score.prepare().catch(() => {}), 7000); } return window.Film; }
 
-window.Film = {init, migrate, play, stop, scriptPrompt, parseScript, offlineScript, needsScript, refreshScript, editorHTML, actions,
+window.Film = {init, migrate, play, stop, scriptPrompt, parseScript, offlineScript, needsScript, refreshScript, editorHTML, actions, hush, length,
   ACTS, ACT_NAME, _current: () => P, _sig: sig};
 })();

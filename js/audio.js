@@ -935,6 +935,7 @@
   A.state = function () { return { ctx: ctx ? ctx.state : 'none', sound: st.sound, music: st.music, mood: st.mood }; };
   // for offline tests
   A._Engine = Engine; A._MOODS = MOODS; A._SFX = Object.keys(SFX);
+  A._dsp = { piano: genPiano, bell: genBell, ir: makeIR, rng: RNG, noise: noise, filt: filt };   // общие кирпичики для js/score.js
 
   // lifecycle: suspend when hidden (saves battery, avoids iOS zombie contexts), resume when back
   function onHide() { stopTimer(); if (ctx && ctx.state === 'running') { try { ctx.suspend(); } catch (e) { } } }
