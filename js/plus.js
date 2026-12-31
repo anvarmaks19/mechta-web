@@ -112,10 +112,12 @@ const mime = n => /m4a$/i.test(n) ? 'audio/mp4' : /png$/i.test(n) ? 'image/png' 
 const count = m => { const f = Array.from(filesIn(m)), v = f.filter(n => /m4a$/i.test(n)).length; return {k:+(m && m.kept) || 0, p:f.length - v, v}; };
 const sayCount = c => [c.k + ' ' + plural(c.k, 'слово', 'слова', 'слов'), c.p && c.p + ' фото', c.v && c.v + ' ' + plural(c.v, 'голосовое', 'голосовых', 'голосовых')].filter(Boolean).join(', ');
 function backupHTML(){
-  return '<h1 class="step-h" style="margin-top:28px">Копия данных</h1><p class="step-p">Всё хранится только на этом телефоне. Сохрани копию, и ничего не пропадёт, даже если удалить приложение. ' + (D.backupAt ? 'Последняя: ' + H.human(D.backupAt) + '.' : 'Копии пока нет.') + '</p>' +
+  const cl = window.Cloud && Cloud.can();
+  return (cl ? Cloud.html() : '') + '<h1 class="step-h" style="margin-top:28px">' + (cl ? 'Копия файлом' : 'Копия данных') + '</h1><p class="step-p">' + (cl ? 'Запасной вариант: один файл, который можно отправить себе. ' : 'Всё хранится только на этом телефоне. Сохрани копию, и ничего не пропадёт, даже если удалить приложение. ') + (D.backupAt ? 'Последняя: ' + H.human(D.backupAt) + '.' : 'Копии пока нет.') + '</p>' +
     '<div class="set-row" style="margin-top:14px"><div><button class="btn small" data-a="bkMake">Сохранить</button></div><div><button class="btn small ghost" data-a="bkPick">Восстановить</button></div></div>';
 }
 function backupCard(){
+  if (window.Cloud && Cloud.can()) return Cloud.card();
   const t = H.today(); if (D.kept < 5) return '';
   if (D.backupAt && H.between(D.backupAt, t) < 30) return '';
   if (D.backupAsk && H.between(D.backupAsk, t) < 7) return '';

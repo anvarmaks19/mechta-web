@@ -39,6 +39,7 @@ function open(o){
     '<textarea class="field one" rows="1" id="pq" maxlength="70" placeholder="Что должно быть на фото?">' + esc(q) + '</textarea>' +
     (ph ? '<div id="pgrid"></div>' : '') +
     '<button class="btn' + (ph ? ' ghost' : '') + '" data-a="phPin">Искать в Pinterest</button><button class="btn ghost" data-a="phPhone">Из галереи телефона</button>' +
+    '<p class="step-p" style="font-size:13.5px">В первый раз Pinterest попросит войти, лучше по почте и паролю. Не хочешь входить? Сохрани фото из приложения Pinterest в галерею и возьми оттуда.</p>' +
     (ph ? '' : '<button class="link" data-a="phKey" style="width:100%">Хочу, чтобы фото предлагались сами</button>'));
   const f = $('#pq'); f.addEventListener('input', e => { if (e.isTrusted) f.dataset.own = 1; }); f.addEventListener('change', () => { if (caps().photos && f.isConnected && f.dataset.own) load(true); });
   if (ph) load(true); better(cx.q, my);

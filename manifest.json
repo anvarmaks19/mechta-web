@@ -1,22 +1,27 @@
 {
- "version": 11,
- "built": "2026-12-30T15:51:51+00:00",
+ "version": 12,
+ "built": "2026-12-31T07:04:18+00:00",
  "minNative": 0,
  "files": [
   {
    "path": "index.html",
-   "sha256": "dd407471b88bbe6ba85cce18c55fbe266a3fc755a6bfd16a271f94ba9311d350",
-   "size": 2227
+   "sha256": "bde2443e6e0557f6ceb75107b7e8ffe1c6c5536a8b8a8836442830ab1caea0f9",
+   "size": 2378
   },
   {
    "path": "version.json",
-   "sha256": "79fe3fd3d0872db7fda77bc476f76fb53a7d7bb83c32865e3db78a682cb3c847",
+   "sha256": "6535aa14d1a3e1bbc92d8b229a1133bdf9281395e22a3e44c04011a986d63861",
    "size": 16
   },
   {
    "path": "css/app.css",
    "sha256": "903340a0bf3c9b0d9fd141095728801b52834bcb45f568057a126059b8a20e7b",
    "size": 29066
+  },
+  {
+   "path": "css/call.css",
+   "sha256": "17057492aae328a7a8a3dd4724e3bed9d61d9e173760b097a6eb9ee24d54ff19",
+   "size": 3392
   },
   {
    "path": "css/film.css",
@@ -74,9 +79,19 @@
    "size": 47986
   },
   {
+   "path": "js/call.js",
+   "sha256": "bf5ef0b2a32f833475de05dc5c9c0d3206539deb13b079c17d5aef357d5acb7b",
+   "size": 15581
+  },
+  {
+   "path": "js/cloud.js",
+   "sha256": "2b14e83f2c2b873bc96b64447d1d9eead43bd6006dab67dd47125062f5548d4d",
+   "size": 12933
+  },
+  {
    "path": "js/coach.js",
-   "sha256": "6898196bd946a4857d83db399a94d61e31bb9168f3a0cf822bc449a71a28ed20",
-   "size": 86835
+   "sha256": "eacbbe63c14dfb7eba964534aaddc08bfe98a27e653bb86344e9f599c81daf9a",
+   "size": 90714
   },
   {
    "path": "js/film.js",
@@ -85,13 +100,13 @@
   },
   {
    "path": "js/guide.js",
-   "sha256": "7d68e9de2d1147cb53abca322ababbbb8319c526d8d5ee91f13fd8a2cb087688",
-   "size": 11571
+   "sha256": "2dc78527ba9b42d8be53291115a413a2ecb7c37c8c0b70eafbc6fa4da28c44e3",
+   "size": 12219
   },
   {
    "path": "js/help.js",
-   "sha256": "93294859aa71f3d8dfb60b29a89bf955bf1453b8dda840d80d42196c655cb750",
-   "size": 27801
+   "sha256": "f18ea242e66ba08cbb872c80f4c3306ee64c1f4d7c753ba66de1f9689876519e",
+   "size": 31493
   },
   {
    "path": "js/live.js",
@@ -100,8 +115,8 @@
   },
   {
    "path": "js/m4.js",
-   "sha256": "8a1b1f1ea6f99d91f5618b1bf7e2e4154c36a3c8b1055786ba621aad20bb8f76",
-   "size": 86473
+   "sha256": "07e69721274c133cf984a3dd53e1ce9e688f519feefd65c29d8ade787ad08bac",
+   "size": 88917
   },
   {
    "path": "js/ota.js",
@@ -110,23 +125,28 @@
   },
   {
    "path": "js/photo.js",
-   "sha256": "0206a7bcf60f535a53afa9599132a8dcd64f4f9b5ddc3b55cc9661c4a0c543cb",
-   "size": 13037
+   "sha256": "8c46c7a92125ce4b8341e1d7597d63e1bb9caf7f7139a74e4d6c2d96ee717566",
+   "size": 13340
   },
   {
    "path": "js/pick.js",
-   "sha256": "a8af5e12ce14f2cdb54858c409d97c51dcfe81159588926dbf779e298da18d24",
-   "size": 3243
+   "sha256": "c4b6c58babd0a87a012ba7e35c171ec13540f368639847568136e80f5cd800de",
+   "size": 6626
   },
   {
    "path": "js/plus.js",
-   "sha256": "93abe19b2add67c9e7013eaec452af228c81af3f179c0f8f9e79be6300e82c30",
-   "size": 24971
+   "sha256": "94848d1195d337db3ec12de4d832e695ea62964159b65c2ee52dec8ece872d5c",
+   "size": 25265
   },
   {
    "path": "js/room.js",
-   "sha256": "37919bfd0d7b7abece9f9b53a42461ec3663cfa89985ed7ab3f02a8e35aa9245",
-   "size": 7211
+   "sha256": "ee5705ceb41d7d8436bed58754c1eef101963fc55618ba2a29754a42fa388ec8",
+   "size": 10317
+  },
+  {
+   "path": "js/steps.js",
+   "sha256": "5330365dad7a64878b0e7bc61e3b98fc1efbbfcb774648b5e9e2b1180303516f",
+   "size": 6427
   },
   {
    "path": "js/world.js",
@@ -135,8 +155,8 @@
   },
   {
    "path": "sindi/app.js",
-   "sha256": "d8c066c6a2a0fcf7d0ec09c0d6ac2f8a15477197cf3928cca2230cf607196e26",
-   "size": 40080
+   "sha256": "d8f26fc16bd8453a94914c31020f1d709c079df248a050870023330f4d942d8a",
+   "size": 44010
   },
   {
    "path": "sindi/body.js",
@@ -145,8 +165,8 @@
   },
   {
    "path": "sindi/index.html",
-   "sha256": "b29290dc0a583596e0eedce4115945b51c77e980bef747a570e11039a7cfc45e",
-   "size": 16306
+   "sha256": "0250e32ffa50fdfaa5684972f370a4cd6780f6b170e019d45c7064202eed6955",
+   "size": 16712
   },
   {
    "path": "sindi/man.js",

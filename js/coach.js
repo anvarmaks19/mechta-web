@@ -719,6 +719,34 @@ function offlineProofReply(ctx, proofText){
   ], ctx.seed >>> 2);
 }
 
+/* ---------- большая цель → три маленьких дела ---------- */
+function stepsPrompt(ctx, goal, o){
+  o = o || {}; const took = (o.took || []).slice(-8), seen = (o.seen || []).slice(-12);
+  return {
+    system: 'Человек хочет чего-то большого и не знает, с чего начать. Предложи ровно три разных дела, из которых он выберет одно на ' + (o.tomorrow ? 'завтра' : 'сегодня') + '.\n\n' +
+      'Каждое дело:\n' +
+      '- делается за один подход, от 2 до 30 минут, без долгой подготовки и лишних трат;\n' +
+      '- имеет ясный конец: вечером можно честно сказать «сделано» или «нет»;\n' +
+      '- прямо двигает именно эту цель, а не «подготовиться», «подумать» или «поискать информацию» вообще;\n' +
+      '- начинается с глагола в неопределённой форме, до 14 слов, простыми словами.\n\n' +
+      'Три дела должны отличаться по усилию и по способу: первое совсем крошечное, до 5 минут; второе на 10–15 минут; третье посмелее, до 30 минут, например с участием другого человека или с решением, которое откладывается.\n' +
+      'Если цель расплывчатая, пусть одно из дел делает её конкретной: число, срок или первый шаг на бумаге. Если что-то уже сделано, предложи следующий шаг, а не повтор. Если прошлое дело не вышло, предложи вариант полегче.\n' +
+      'Учитывай время суток и день недели: ночью не предлагай звонить, в выходной не отправляй в учреждение. Не предлагай того, что вредит здоровью, и не выдумывай фактов о человеке. Не угадывай его род.\n\n' +
+      'Ответь только JSON без markdown: {"options":[{"k":"2 минуты","t":"дело","mini":"ещё меньшая версия на 2 минуты","ifThen":"Если …, то …"}]}. В k напиши, сколько это займёт. В ifThen назови самую вероятную помеху и что тогда сделать.',
+    user: 'Цель: ' + Q(cut(goal, 200)) + '\nСейчас: ' + ctx.weekday + ', ' + ctx.time + '.' + (o.tomorrow ? ' Дело нужно на завтра.' : '') +
+      (took.length ? '\nЧто уже было выбрано по этой цели:\n' + took.map(x => '- ' + x.t + (x.kept === true ? ' (сделано)' : x.kept === false ? ' (не вышло)' : ' (не отмечено)')).join('\n') : '') +
+      (seen.length ? '\nЭти варианты уже показаны, предложи другие:\n' + seen.map(x => '- ' + x).join('\n') : ''),
+    maxTokens: 4000, effort: 'low'
+  };
+}
+function parseSteps(text, ctx, goal){
+  const j = jsonFrom(text); if (!j || !Array.isArray(j.options)) return null;
+  /* человек сам написал цель на закрытую тему: значит, сейчас про неё можно */
+  const c = avoidRe(ctx).test(goal) ? Object.assign({}, ctx, {avoid:[]}) : ctx, seen = {};
+  const o = j.options.map(x => cleanOption(x, c)).filter(x => x && !seen[x.t.toLowerCase()] && (seen[x.t.toLowerCase()] = 1)).slice(0, 3);
+  return o.length ? o : null;
+}
+
 /* ---------- разбор недели ---------- */
 const SYSTEM_REVIEW_T = [
 'Ты честный тренер. Перед тобой неделя человека в приложении «Мечта». Цель: чтобы следующая неделя была чуть лучше и чтобы {он не бросил|она не бросила|начатое не бросилось} на третьей неделе, когда уйдёт новизна.',
@@ -754,7 +782,7 @@ const Coach = {
   GENRES, context, pickGenre, letterPrompt, parseLetter, offlineLetter, offlineOptions, offlineHook,
   eveningPrompt, parseEvening, offlineEvening,
   proofReplyPrompt, parseReply, offlineProofReply, reviewPrompt, parseReview, jsonFrom, LETTER_SCHEMA,
-  genderRule, systemLetter, systemProof, systemReview,
+  stepsPrompt, parseSteps, genderRule, systemLetter, systemProof, systemReview,
   _sys: {SYSTEM_LETTER: systemLetter({gender:''}), SYSTEM_PROOF: systemProof({gender:''}), SYSTEM_REVIEW: systemReview({gender:''})}
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = Coach;
