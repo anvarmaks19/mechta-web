@@ -239,7 +239,7 @@ const view = $('#view');
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
 function sheet(html){ $('#toast').classList.remove('on'); $('#sbox').innerHTML = html; $('#sheet').hidden = false; }
 /* закрыли окно посреди записи: микрофон выключаем, запись не сохраняем */
-function recDrop(){ if (!recOn) return; recOn = false; recFree(); clearInterval(recTick); const n = window.__recName; call('recStop', {transcribe:false}).then(() => post({type:'delFile', name:n})); }
+function recDrop(){ if (!recOn) return; recOn = false; window.__recT0 = 0; recFree(); clearInterval(recTick); const n = window.__recName; call('recStop', {transcribe:false}).then(() => post({type:'delFile', name:n})); }
 function closeSheet(){ recDrop(); $('#sheet').hidden = true; $('#sbox').innerHTML = ''; }
 function over(html, dark){ const o = $('#over'); o.className = dark ? 'dark' : ''; o.innerHTML = html; o.hidden = false; o.scrollTop = 0; document.body.classList.add('over'); document.body.classList.remove('meet'); if (window.World) World.pause(true); }
 function closeOver(){ stopVoice(); filmStop(); const o = $('#over'); o.hidden = true; o.innerHTML = ''; document.body.classList.remove('over', 'meet'); if (window.World) World.pause(false); A.setMusic(false); render(); }
@@ -619,7 +619,7 @@ async function recToggle(){
     if (!r.ok){ recFree(); toast(r.err || 'Запись не включилась'); return; }
     if (!box.isConnected){ recFree(); call('recStop', {transcribe:false}).then(() => post({type:'delFile', name})); return; }
     if (recLong()) Promise.resolve(recLock).then(l => { const n = $('#rnote'); if (n && recOn) n.textContent = l ? 'Экран не погаснет. Нажми на кнопку, когда закончишь.' : 'Иногда касайся экрана, чтобы он не погас. Если погаснет, сказанное сохранится.'; });
-    recOn = true; recT0 = Date.now(); box.classList.add('on'); haptic('medium');
+    recOn = true; recT0 = window.__recT0 = Date.now(); box.classList.add('on'); haptic('medium');
     window.__recName = name;
     clearInterval(recTick);
     recTick = setInterval(() => {
@@ -628,7 +628,7 @@ async function recToggle(){
       if (s >= window.__recMax) recToggle();
     }, 250);
   } else {
-    recOn = false; clearInterval(recTick); box && box.classList.remove('on');
+    recOn = false; window.__recT0 = 0; clearInterval(recTick); box && box.classList.remove('on');
     const el = $('#rtm'); if (el) el.textContent = 'Сохраняю…';
     /* звонок себе сохраняем сразу, текст допишется, когда телефон его разберёт: долгая расшифровка не должна стоить записи */
     if (recLong()){

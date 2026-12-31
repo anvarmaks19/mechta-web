@@ -68,6 +68,7 @@ const SEC = {
   now:['Bm', 'G', 'D/F#', 'Asus'], turn:['Bm', 'G', 'D', 'A'],
   soft:['G', 'D/F#', 'Bm', 'Asus'], future:['D', 'A', 'Bm', 'G', 'D', 'A', 'Bm', 'G', 'G', 'A', 'Bm', 'D/F#', 'G', 'A', 'Bm', 'A'], end:['D', 'G/D']
 };
+SEC.finale = SEC.future.slice(8);
 /* тема: такт = [нота, доли]… */
 const TUNE = [
   [[78, 2], [81, 1], [78, 1]], [[76, 3], [73, 1]], [[74, 2], [78, 1], [74, 1]], [[71, 3], [74, 1]],
@@ -115,8 +116,9 @@ function Score(ctx, out, o){
       if (i % 4 === 3) [3, 3.5].forEach((q, k) => shot(K.taiko, t + q * B, .3 + k * .08, -.2 + k * .4, .4, 1.1));
       if (i > 1) for (let k = 0; k < 8; k++) shot(K.hat, t + k * B / 2, k % 2 ? .07 : .035, .25, .1);
     }
-    if (name === 'future'){
-      const big = i >= 8 ? 1 : .88;
+    const top = name === 'finale';
+    if (name === 'future' || top){
+      const big = top ? 1.08 : i >= 8 ? 1 : .88;
       V.forEach((m, k) => { note(K.str, m, t, BAR, .085 * big, (k - 1.5) * .4, .45, .16, .3); if (k > 1) note(K.str, m + 12, t, BAR, .045 * big, (k - 2.5) * .7, .5, .22, .3); });
       for (let k = 0; k < 8; k++) note(K.str, [V[0], V[2], V[3], V[2]][k % 4] + (i % 8 > 3 ? 12 : 0), t + k * B / 2 + .005, .12, k % 4 ? .11 : .17, k % 2 ? .45 : -.45, .25, .01, .05);
       for (let k = 0; k < 8; k++) bass(c[0], t + k * B / 2, B / 2 * .92, k % 2 ? .12 : .17);
@@ -126,7 +128,7 @@ function Score(ctx, out, o){
       if (i % 4 === 3) [3, 3.25, 3.5, 3.75].forEach((q, k) => shot(K.taiko, t + q * B, .2 + k * .06, -.3 + k * .2, .4, 1.15));
       for (let k = 0; k < 8; k++) shot(K.hat, t + k * B / 2, k % 2 ? .11 : .05, .3, .1);
       if (i && i % 8 === 0) shot(K.crash, t, .2, -.2, .3);
-      if (!o.voiced){ let q = 0; TUNE[i % 16].forEach(([m, l]) => { const a = t + q * B, L = l * B; q += l; note(K.str, m, a, L * .96, .1 * big, .1, .5, .07, .14); note(K.str, m - 12, a, L * .96, .075, -.15, .4, .07, .14); note(K.piano, m, a, 2.5, .24, .1, .4); note(K.bell, m + 12, a, 2.5, .045, .3, .6); }); }
+      if (!o.voiced || top){ let q = 0; TUNE[(top ? i + 8 : i) % 16].forEach(([m, l]) => { const a = t + q * B, L = l * B; q += l; note(K.str, m, a, L * .96, .1 * big, .1, .5, .07, .14); note(K.str, m - 12, a, L * .96, .075, -.15, .4, .07, .14); note(K.piano, m, a, 2.5, .24, .1, .4); note(K.bell, m + 12, a, 2.5, .045, .3, .6); }); }
     }
     if (name === 'end'){
       V.forEach((m, k) => { note(K.str, m, t, BAR, .065, (k - 1.5) * .35, .55, .5, .8); });
@@ -136,7 +138,7 @@ function Score(ctx, out, o){
   function open(name, t){
     const old = sec; if (old) drop(old, t, name === 'end' ? .5 : .12);
     sec = {name, i:0, t0:t, next:t, dry:ctx.createGain(), wet:ctx.createGain()}; sec.dry.connect(dry); sec.wet.connect(wet);
-    if (name === 'future'){ shot(bank.crash, t, .32, .1, .4); shot(bank.boom, t, .6, 0, .3); }
+    if (name === 'future' || name === 'finale'){ shot(bank.crash, t, .32, .1, .4); shot(bank.boom, t, .6, 0, .3); }
     else if (name === 'turn') shot(bank.boom, t, .42, 0, .4);
     else if (name === 'end'){ shot(bank.boom, t, .4, 0, .4); shot(bank.crash, t, .12, 0, .5); }
   }
@@ -163,7 +165,7 @@ function analyse(b){
 }
 function phrases(text){
   const out = [];
-  String(text || '').split(/\n+|(?<=[.!?…])\s+/).map(s => s.trim()).filter(s => /[a-zа-яё0-9]/i.test(s)).forEach(s => {
+  String(text || '').split(/\n+|(?<=[.!?…]»?)\s+|(?<=:)\s+(?=«)/).map(s => s.trim()).filter(s => /[a-zа-яё0-9]/i.test(s)).forEach(s => {
     while (s.length > 76){ const h = s.slice(30, 76); let k = Math.max(h.lastIndexOf(', '), h.lastIndexOf(': '), h.lastIndexOf('; ')); k = k >= 0 ? 31 + k : 30 + h.lastIndexOf(' '); if (k < 30) k = 76; out.push(s.slice(0, k).trim()); s = s.slice(k).trim(); }
     if (s) out.push(s);
   });
@@ -184,6 +186,20 @@ function align(text, v){
   return out;
 }
 
+/* караоке: человек сам отметил касанием, где началась каждая фраза. Касание чуть раньше или позже слова, поэтому притягиваем его к началу звука */
+function marked(text, v, marks){
+  const L = phrases(text); if (!Array.isArray(marks) || marks.length < (L.length - 1) * .6 || L.length < 2) return [];
+  const out = [{t: v.start, text: L[0]}];
+  for (let i = 0; i < marks.length && i + 1 < L.length; i++){
+    const m = +marks[i], prev = out[out.length - 1].t; let best = null, bc = 9; if (!(m > prev + .15) || m > v.end) continue;
+    v.pauses.forEach(p => { if (p.e < prev + .3) return; const inside = m >= p.s - .25 && m <= p.e + .1, d = inside ? 0 : Math.min(Math.abs(p.s - m), Math.abs(p.e - m)); if (d < .9 && d < bc){ bc = d; best = p; } });
+    out.push({t: best ? best.e : m, text: L[i + 1]});
+  }
+  return out;
+}
+/* докуда звучит фраза: слова загораются ровно за это время */
+const ends = v => { v.subs.forEach((q, i) => { const n = v.subs[i + 1], e = n ? n.t : v.end, p = n && v.pauses.find(p => Math.abs(p.e - n.t) < .06); q.e = Math.max(q.t + .3, p ? p.s : e); }); return v; };
+
 /* ---------- тракт показа ---------- */
 const bytes = u => { const s = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; };
 const decode = (ctx, ab) => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, e => no(e || Error('decode'))); if (p && p.catch) p.catch(no); });
@@ -195,15 +211,62 @@ function level(b, T){
   for (let i = 0; i < n; i++){ let q = 0, k = 0; const to = Math.min(b.length, (i + 1) * sr); for (const x of X) for (let j = i * sr; j < to; j += 4){ const v = x[j]; q += v * v; k++; if (v > pk[i]) pk[i] = v; else if (-v > pk[i]) pk[i] = -v; } e[i] = k ? q / k : 0; }
   const all = Math.sqrt(e.reduce((a, v) => a + v, 0) / n) || .1, loc = Array.from(e, (_, i) => { let q = 0, k = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++){ q += e[j]; k++; } return Math.sqrt(q / k); });
   const g = loc.map((v, i) => Math.min(45, T / (Math.pow(all, .15) * Math.pow(Math.max(v, all * .008), .85)), 1.1 / (pk[i] || .01)));
+  /* где трек «взрывается»: дальше громко, а перед этим было тише */
+  const sum = (from, to) => { let q = 0, k = 0; for (let j = Math.max(0, from); j < Math.min(n, to); j++){ q += e[j]; k++; } return k ? q / k : 0; };
+  let hit = 0, hs = -1; for (let i = 0; i <= Math.max(0, n - 14); i++){ const c = sum(i, i + 12) - .55 * sum(i - 6, i); if (c > hs){ hs = c; hit = i; } }
+  if (hit){ const w = Math.round(sr * .05), x = X[0], en = t => { let q = 0; const a = Math.max(0, Math.round(t * sr)), z = Math.min(b.length, a + w * 6); for (let j = a; j < z; j += 4) q += x[j] * x[j]; return q; }; let at = hit, m = 0; for (let t = Math.max(.4, hit - 1.2); t < hit + 1.2; t += .05){ const k = en(t) / (en(t - .3) + 1e-3); if (k > m){ m = k; at = t; } } hit = at; }
   for (const x of X) for (let i = 0; i < b.length; i++){ const t = i / sr - .5, k = Math.floor(t), f = t - k, a = g[k < 0 ? 0 : k], z = g[Math.min(n - 1, k + 1)]; x[i] *= a + (z - a) * f; }
-  let s = 0; while (s < n - 10 && Math.sqrt(e[s]) < all * .008) s++; return Math.max(0, s - .3);
+  let s = 0; while (s < n - 10 && Math.sqrt(e[s]) < all * .008) s++; return {from: Math.max(0, s - .3), hit};
+}
+/* ритм трека в его самом мощном куске: длина доли и где стоит ближайшая. Если ритм не слышен уверенно, null */
+function pulse(b, hit){
+  const sr = b.sampleRate, x = b.getChannelData(0), hop = Math.round(sr / 100), a = Math.max(0, Math.round(hit * sr)), n = Math.min(1600, Math.floor((b.length - a) / hop)); if (n < 600) return null;
+  const f = new Float32Array(n); let was = 0; for (let i = 0; i < n; i++){ let q = 1e-7; for (let j = a + i * hop, z = j + hop; j < z; j += 2) q += x[j] * x[j]; const l = Math.log(q); f[i] = i ? Math.max(0, l - was) : 0; was = l; }
+  const mean = f.reduce((s, v) => s + v, 0) / n; for (let i = 0; i < n; i++) f[i] = Math.max(0, f[i] - mean);
+  const at = (lag, ph) => { let s = 0, c = 0; for (let t = ph; t < n - 1; t += lag){ const k = Math.round(t); s += Math.max(f[k] || 0, f[k - 1] || 0, f[k + 1] || 0); c++; } return s / c; };
+  let best = 0, bs = 0, ph = 0, sum = 0, cnt = 0;
+  for (let lag = 34; lag <= 100; lag += .25){ let m = 0, mp = 0; for (let p = 0; p < lag; p += 1){ const v = at(lag, p); if (v > m){ m = v; mp = p; } } sum += m; cnt++; const w = m * (1 - Math.abs(Math.log2(lag / 55)) * .12); if (w > bs){ bs = w; best = lag; ph = mp; } }
+  if (!best || bs < sum / cnt * 1.35) return null; return {p: best / 100, t: hit + ph / 100};
+}
+/* главный момент рассказа: чужие слова в кавычках или самая личная фраза. Перед ней тишина, после неё музыка в полную силу.
+   Паузы вставляем прямо в запись, там, где человек и сам остановился, поэтому слова не режутся. */
+const DEAR = /(^|[^а-яё])(мам|пап[аеуы]|отец|отц|родител|сын|доч|жен[аеуы]|муж|обня|обним|сл[её]з|горжусь|гордится|спасибо|люблю|любим)/i;
+function moment(subs, end){
+  const n = subs.length, out = []; if (n < 4) return out; const at = i => subs[i].t / end;
+  for (let i = n - 1; i > 0; i--) if (/^[^«]{0,14}«[^»]*\s/.test(subs[i].text) && at(i) > .2){ let z = i; while (z < n - 1 && !/»/.test(subs[z].text) && z < i + 3) z++; out.push({i, z, k: 9 + at(i)}); }
+  for (let i = 1; i < n - 1; i++) if (at(i) > .3 && DEAR.test(subs[i].text)) out.push({i, z: i, k: 1 + at(i) - Math.abs(subs[i].text.length - 40) / 120});
+  return out.sort((a, b) => b.k - a.k);
+}
+/* рассказ «от плохого к хорошему»: номер фразы, где всё меняется, или -1. Без тяжёлого начала перелома нет */
+const PAIN = /(привычк|презира|боял|страшн|стыд|ненавид|противн|пуст|устал|откладыва|потерял|хуже|тяжел|тяжёл|курил|пил |пила |залипа|сдавал|обманыва|жалел|не узнава|не мог|слаб|ленил|лень|бессмысл)/i;
+const TURN = /(хватит|больше не |с того дня|с этого дня|в тот день|в ту ночь|в новогоднюю|31 декабря|1 января|первого января|тридцать первое|решил|начал[аи]? (?:менять|новую|заново|с )|начинаю|вс[её] изменилось|изменил|переломн|и тогда|а потом|в новом году|с нового года|дал[аи]? себе слово|пообещал)/i;
+function turnAt(list){
+  let pain = -1; const lim = list.length * .72;
+  for (let i = 0; i < list.length && i < lim; i++){ const t = String(list[i] || ''); if (pain >= 0 && i > pain && TURN.test(t)) return i; if (pain < 0 && i < list.length * .45 && PAIN.test(t)) pain = i; }
+  return -1;
+}
+function breathe(v){
+  const subs = v.subs, n = subs.length, ins = [];
+  const gap = i => i > 0 && i < n && v.pauses.find(p => Math.abs(p.e - subs[i].t) < .06);
+  const add = (i, len, tag) => { const p = gap(i); if (p) ins.push({at: (p.s + p.e) / 2, len, tag, s: p.s, e: p.e}); return !!p; };
+  /* только там, где в записи перед фразой есть настоящая пауза */
+  const k = moment(subs, v.end).find(q => gap(q.i)), pre = k && add(k.i, 1.3, 'pre'); if (pre && k.z + 1 < n) add(k.z + 1, 2.6, 'post');
+  if (n > 3 && !(k && k.z >= n - 2)) add(n - 1, .9, 'last');
+  if (!ins.length){ const T = turnAt(subs.map(q => q.text)); return T > 0 ? Object.assign({}, v, {turn: subs[T].t}) : v; } ins.sort((a, b) => a.at - b.at);
+  const b = v.b, sr = b.sampleRate, x = b.getChannelData(0), extra = ins.reduce((a, q) => a + q.len, 0), out = new AudioBuffer({length: b.length + Math.ceil(extra * sr) + 8, numberOfChannels: 1, sampleRate: sr}), y = out.getChannelData(0), F = Math.round(sr * .04);
+  let from = 0, to = 0; ins.forEach(q => { const z = Math.min(b.length, Math.round(q.at * sr)); y.set(x.subarray(from, z), to); const e = to + z - from; for (let i = 0; i < F && e - 1 - i >= 0; i++) y[e - 1 - i] *= i / F; to = e + Math.round(q.len * sr); q.y = to; from = z; });
+  y.set(x.subarray(from), to); ins.forEach(q => { for (let i = 0; i < F && q.y + i < y.length; i++) y[q.y + i] *= i / F; });
+  const sh = t => t + ins.reduce((a, q) => a + (q.at < t ? q.len : 0), 0), tag = t => ins.find(q => q.tag === t), P = tag('pre'), Q = tag('post'), L = tag('last'), r = Object.assign({}, v, {b: out, dur: out.duration, end: sh(v.end), subs: subs.map(q => ({t: sh(q.t), e: sh(q.e || q.t), text: q.text})), pauses: v.pauses.filter(p => !ins.some(q => q.s === p.s)).map(p => ({s: sh(p.s), e: sh(p.e)}))});
+  if (P) r.key = {a: sh(P.s), b: sh(P.e), h: Q ? sh(Q.s) + .12 : sh(v.end), c: Q ? sh(Q.e) : sh(v.end), i: k.i, z: k.z};
+  const T = turnAt(v.subs.map(q => q.text)); if (T > 0) r.turn = sh(v.subs[T].t);
+  if (L) r.last = {a: sh(L.s), b: sh(L.e)}; return r;
 }
 /* громкость музыки: выбор человека; под голосом музыка тише, но слышна */
-const VOL = {low: .42, mid: .78, high: 1.25}, LOW = .72;
+const volume = v => v <= 0 ? 0 : .78 * Math.pow(10, (v < 50 ? (v - 50) * .024 : (v - 50) * .008)), LOW = .6, HIT = 1.35, TOP = 1.75;
 /* звук слышен и в беззвучном режиме, пока идёт фильм */
 const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch(e){} };
 const KINDS = ['rise', 'calm', 'own', 'off'];
-const cfg = D => { const m = D.filmMix && typeof D.filmMix === 'object' && !Array.isArray(D.filmMix) ? D.filmMix : (D.filmMix = {}); if (!KINDS.includes(m.music) || m.music === 'own' && !m.own) m.music = 'rise'; if (!VOL[m.vol]) m.vol = 'mid'; return m; };
+const cfg = D => { const m = D.filmMix && typeof D.filmMix === 'object' && !Array.isArray(D.filmMix) ? D.filmMix : (D.filmMix = {}); if (!KINDS.includes(m.music) || m.music === 'own' && !m.own) m.music = 'rise'; if (!Array.isArray(m.marks)) m.marks = []; if (typeof m.vol !== 'number' || !(m.vol >= 0 && m.vol <= 100)) m.vol = {low: 35, high: 65}[m.vol] || 50; return m; };
 
 let live = null;
 function Mix(D, H){
@@ -215,7 +278,7 @@ function Mix(D, H){
   /* резкие удары мягко упираются в потолок, без хруста */
   const clip = ctx.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++){ const x = i / 1024 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < .7 ? a : .7 + .27 * Math.tanh((a - .7) / .27)); } clip.curve = cv;
   hp.type = 'highpass'; hp.frequency.value = 85; vc.threshold.value = -22; vc.ratio.value = 3; vc.attack.value = .006; vc.release.value = .16;
-  mus.connect(duck); duck.connect(lim); vin.connect(hp); hp.connect(vc); vc.connect(lim); lim.connect(clip); clip.connect(master); master.connect(ctx.destination); mus.gain.value = VOL[m.vol];
+  mus.connect(duck); duck.connect(lim); vin.connect(hp); hp.connect(vc); vc.connect(lim); lim.connect(clip); clip.connect(master); master.connect(ctx.destination); mus.gain.value = volume(m.vol);
   let score = null, own = null, voice = null, src = null, vt0 = 0, dead = false, started = false, cur = 'now'; const clips = {}, data = {};
   const load = async n => data[n] || (data[n] = (async () => { const r = await H.audioFile(n); return r ? decode(ctx, bytes(r)) : null; })().catch(() => null));
   const wake = () => { if (!dead && ctx.state !== 'running') ctx.resume().catch(() => {}); };
@@ -225,16 +288,27 @@ function Mix(D, H){
   const hush = (t, k, tc) => duck.gain.setTargetAtTime(k, t, tc || .12);
   function speak(b, info, off, low){
     hushOff(); const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + .03; s.buffer = b; g.gain.value = clamp(.16 / (info.rms || .1), .5, 9); s.connect(g); g.connect(vin); s.start(t, off || 0); src = s; vt0 = t - (off || 0);
-    duck.gain.cancelScheduledValues(t); hush(t, low);
-    info.pauses.forEach(p => { if (p.e - p.s > 1.1 && vt0 + p.s > t){ hush(vt0 + p.s + .15, .88, .35); hush(vt0 + p.e - .25, low, .1); } });
-    hush(vt0 + info.end + .1, 1, .5); if (calm()) try { H.audio.duck(info.end - (off || 0), LOW); } catch(e){}
+    duck.gain.cancelScheduledValues(t); const dark = info.turn && (off || 0) < info.turn; hush(t, dark ? low * .7 : low);
+    if (dark){ hush(vt0 + info.turn - .5, .25, .15); hush(vt0 + info.turn + .1, low * 1.1, .5); }
+    info.pauses.forEach(p => { if (p.e - p.s > 1.1 && vt0 + p.s > t && !(info.turn && p.e < info.turn + .3)){ hush(vt0 + p.s + .15, .88, .35); hush(vt0 + p.e - .25, low, .1); } });
+    const on = (at, k, tc) => { if (vt0 + at > t) hush(vt0 + at, k, tc); };
+    if (info.key){ const K = info.key; on(K.a, .07, .3); on(K.h, HIT, .05); if (K.c < info.end) on(K.c - .45, low, .16); }
+    if (info.last) on(info.last.a, .3, .35);
+    /* перед финалом всё замирает на вдохе */
+    hush(vt0 + info.end + .1, info.fin ? .06 : 1, info.fin ? .22 : .5); if (calm()) try { H.audio.duck(info.end - (off || 0), LOW); } catch(e){}
     return new Promise(r => { s.onended = () => r(src === s); });
   }
   function hushOff(){ if (src){ const s = src; src = null; try { s.stop(); } catch(e){} } }
-  let ownP = null;
+  let ownP = null, lead = 0, begun = 0, band = null;
+  /* удар финала: если трек сейчас не на своём пике, переходим на него */
+  function climax(){
+    const t = ctx.currentTime; if (!band || !own || Math.abs(t - band.zero - own.hit) < 1.3) return;
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = own.b; s.loop = true; s.loopStart = own.from; s.loopEnd = own.b.duration; s.connect(g); g.connect(mus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .06); s.start(t, own.hit);
+    const o = band; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, .12); try { o.s.stop(t + 1); } catch(e){} band = {s, g, zero: t - own.hit};
+  }
   const track = () => ownP || (ownP = (async () => {
     let b = await load(m.own); if (!b && !dead){ delete data[m.own]; await new Promise(r => setTimeout(r, 400)); b = await load(m.own); }
-    if (b) own = {b, from: level(b, .15)}; return own;
+    if (b) own = Object.assign({b}, level(b, .15)); try { own.beat = pulse(b, own.hit); } catch(e){} return own;
   })());
   const built = () => prepare().then(() => { if (dead) return; score = Score(ctx, mus, {voiced: !!voice}); score.go(cur); }).catch(() => {});
   const me = {
@@ -244,25 +318,40 @@ function Mix(D, H){
       if (m.music === 'rise') jobs.push(Promise.race([prepare().catch(() => null), new Promise(r => setTimeout(r, 3500))]));
       /* свой трек ждём недолго: не успел, вступит позже, а не пропадёт */
       if (m.music === 'own') jobs.push(Promise.race([track(), new Promise(r => setTimeout(r, 5000))]));
-      if (m.voice) jobs.push(load(m.voice).then(b => { if (b && b.duration > 1.5){ const a = analyse(b); if (a.rms > .0008) voice = Object.assign(a, {b, subs: align(m.text, a)}); } }));
+      if (m.voice) jobs.push(load(m.voice).then(b => { if (b && b.duration > 1.5){ const a = analyse(b); if (a.rms > .0008) { const own = marked(m.text, a, m.marks); voice = ends(Object.assign(a, {b, subs: own.length ? own : align(m.text, a)})); try { voice = breathe(voice); } catch(e){} } } }));
       (names || []).forEach(n => jobs.push(load(n).then(b => { if (b) clips[n] = {b, a: analyse(b)}; })));
       await Promise.all(jobs); return !dead;
     },
-    voice: () => voice,
-    start(){
-      if (dead || started) return; started = true; wake();
+    voice: () => voice, level: v => mus.gain.setTargetAtTime(volume(v), ctx.currentTime, .04),
+    start(sec){
+      if (dead || started) return; started = true; lead = sec || 0; begun = ctx.currentTime; wake();
       if (m.music === 'own') track().then(o => {
         if (dead) return; if (!o){ H.toast && H.toast('Твой трек не открылся, играет встроенный. Добавь файл ещё раз'); return built(); }
-        const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = o.b; s.loop = true; s.loopStart = o.from; s.loopEnd = o.b.duration; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .8); s.connect(g); g.connect(mus); s.start(t, o.from);
+        const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = o.b; s.loop = true; s.loopStart = o.from; s.loopEnd = o.b.duration; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .8); s.connect(g); g.connect(mus); 
+        /* начинаем с такого места, чтобы самый мощный кусок пришёлся на финал */
+        const left = lead ? Math.max(0, lead - (t - begun)) : 0, at = left && o.hit - left > o.from ? o.hit - left : o.from; s.start(t, at); band = {s, g, zero: t - at};
+        if (cur === 'finale') climax();
       });
       else if (m.music === 'calm'){ try { H.audio.setMusic(true); } catch(e){} }
       /* инструменты не успели к началу: музыка вступит, как только будут готовы */
       else if (m.music !== 'off') built();
     },
-    act(a){ cur = a === 'today' ? 'end' : a; if (score) score.go(cur); if (calm()) try { H.audio.setMood(a === 'future' || a === 'today' ? 'day' : 'night'); } catch(e){} },
+    act(a){
+      const was = cur, t = ctx.currentTime; cur = a === 'today' ? 'end' : a === 'proof' ? 'soft' : a;
+      if (a === 'finale' && was !== a){ duck.gain.cancelScheduledValues(t); hush(t, TOP, .04); climax(); }
+      if (a === 'proof' && was !== a){ duck.gain.cancelScheduledValues(t); hush(t, .3, .5); hush(t + 2.4, .75, 1.1); }
+      if (was === 'finale' && cur !== was && !src){ duck.gain.cancelScheduledValues(t); hush(t, cur === 'end' && m.music === 'own' ? .8 : 1, .9); }
+      if (score) score.go(cur); if (calm()) try { H.audio.setMood(a === 'future' || a === 'today' || a === 'finale' ? 'day' : 'night'); } catch(e){} },
     rise(s){ if (score) score.rise(s); },
     /* сдвинуть длину сцены так, чтобы склейка попала в долю */
     left(s){ return score && !voice ? score.left(s) : s; },
+    /* сетка для склеек финала: шаг около 1,3 с и сколько ждать ближайшей доли */
+    grid(){
+      const o = own && own.beat; if (!band || !o) return null; const k = [1, 2, 4].reduce((a, q) => Math.abs(q * o.p - 1.3) < Math.abs(a * o.p - 1.3) ? q : a, 1), pos = ctx.currentTime - band.zero;
+      let off = (o.t - pos) % o.p; if (off < 0) off += o.p; if (off > o.p - .06) off -= o.p; return {unit: k * o.p, off};
+    },
+    /* держит палец: музыка растёт; отпустил раньше, возвращается */
+    swell(on){ const t = ctx.currentTime; duck.gain.cancelScheduledValues(t); hush(t, on ? 1.6 : .8, on ? .7 : .3); },
     narrate(off){ if (voice) speak(voice.b, voice, off, LOW); }, pos: () => ctx.currentTime - vt0,
     has: n => !!clips[n], say: n => speak(clips[n].b, clips[n].a, 0, LOW),
     hushVoice(){ if (!src) return; hushOff(); const t = ctx.currentTime; duck.gain.cancelScheduledValues(t); hush(t, 1, .4); },
@@ -273,15 +362,16 @@ function Mix(D, H){
       if (calm()) try { H.audio.setMusic(false); } catch(e){}
       document.removeEventListener('visibilitychange', vis); document.removeEventListener('click', wake, true);
       setTimeout(() => { hushOff(); ctx.close().catch(() => {}); if (!live) session('auto'); }, d * 1000 + 80);
-    }, _ctx: ctx, _tap: lim, _mus: duck, _voc: vc, _score: () => score
+    }, _ctx: ctx, _tap: lim, _mus: duck, _voc: vc, _band: () => band && ctx.currentTime - band.zero, _own: () => own, _score: () => score
   };
   return live = me;
 }
 /* послушать трек без фильма */
-async function preview(D, H, done){
+async function preview(D, H, done, talk){
   const x = Mix(D, H); if (!x) return null; let on = true, tms = [];
   const stop = () => { if (!on) return; on = false; tms.forEach(clearTimeout); x.kill(); done && done(); };
-  x.ready([]).then(ok => { if (!ok || !on) return; x.start(); x.act('now'); const go = (s, f) => tms.push(setTimeout(f, s * 1000)); go(5.2, () => { x.act('turn'); x.rise(5.2); }); go(10.4, () => x.act('future')); go(31.3, () => x.act('today')); go(36.5, () => { if (on){ on = false; x.kill(true); done && done(); } }); });
+  stop.level = x.level;
+  x.ready([]).then(ok => { if (!ok || !on) return; x.start(); if (talk && x.voice()){ const v = x.voice(); v.turn = 0; v.key = v.last = null; x.act('turn'); x.narrate(0); tms.push(setTimeout(stop, Math.min(20, v.end + 1) * 1000)); return; } x.act('now'); const go = (s, f) => tms.push(setTimeout(f, s * 1000)); go(5.2, () => { x.act('turn'); x.rise(5.2); }); go(10.4, () => x.act('future')); go(31.3, () => x.act('today')); go(36.5, () => { if (on){ on = false; x.kill(true); done && done(); } }); });
   return stop;
 }
 /* свой аудиофайл → имя в media или текст ошибки */
@@ -297,5 +387,5 @@ async function render(plan, secs, voiced){
   const g = c.createGain(); g.gain.value = .72; g.connect(lim); lim.connect(c.destination); const s = Score(c, g, {offline: true, voiced});
   plan.forEach((p, i) => { const end = i + 1 < plan.length ? plan[i + 1][1] : secs; s.go(p[0], p[1]); if (plan[i + 1] && plan[i + 1][0] !== 'end') s.rise(end - p[1], p[1]); s.fill(end); }); return c.startRendering();
 }
-window.Score = {HALF: BAR / 2, Mix, preview, importFile, cfg, prepare, render, analyse, align, phrases};
+window.Score = {HALF: BAR / 2, Mix, preview, importFile, cfg, prepare, render, analyse, align, phrases, breathe, moment, level, turnAt, pulse, marked, ends};
 })();

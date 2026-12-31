@@ -297,6 +297,11 @@ function words(text, d0, step, mask, accentLast){
     return mask ? '<span class="fm-m">' + inner + '</span>' : inner;
   }).join(' ');
 }
+/* слова загораются по мере того, как их произносят */
+function sung(text, sec){
+  const ws = String(text || '').split(/\s+/).filter(Boolean), W = ws.reduce((a, w) => a + w.length + 2, 0) || 1, T = clamp(sec, .3, 14) * 1000; let c = 0;
+  return ws.map(w => { const d = Math.round(T * c / W); c += w.length + 2; return '<span class="fm-w" style="--d:' + d + 'ms">' + esc(w) + '</span>'; }).join(' ');
+}
 function capSize(t){ const n = String(t||'').length; return n <= 34 ? 'l' : n <= 80 ? 'm' : 's'; }
 
 function buildScenes(script, D, o, urls){
@@ -313,7 +318,7 @@ function buildScenes(script, D, o, urls){
     const txt = (s.title || '') + ' ' + (s.line || '');
     const nw = txt.split(/\s+/).filter(Boolean).length;
     if (s.kind === 'open') s.dur = 3400;
-    else if (s.kind === 'today') s.dur = 6800;
+    else if (s.kind === 'today') s.dur = 11000;
     else if (s.kind === 'title') {
       s.dur = clamp(2400 + nw*(script.story ? 150 : 260), 3000, script.story ? 4000 : 5200);
       const nx = list.slice(i+1).find(x => x.kind === 'frame');
@@ -338,17 +343,44 @@ function buildScenes(script, D, o, urls){
     }
   });
   if (script.story) moods(list, (s, i) => s.kind === 'frame' && (s.f.story || s.f.act === 'future'), list.map(s => s.dur));
+  addFinale(list, D, urls); addProof(list, D, urls);
   const pic = list.filter(s => s.kind === 'frame' && s.imgs.length); if (script.story && pic.length){ list[0].bgImg = pic[0].imgs[0]; list[list.length - 1].bgImg = pic[pic.length - 1].imgs[0]; }
   return list;
+}
+/* «это уже не мечта»: сдержанные обещания и фото из настоящих дней. С каждым днём сцена растёт */
+function addProof(list, D, urls){
+  const days = D.days || {}, ks = Object.keys(days).filter(k => days[k] && days[k].kept === true).sort(), n = Math.max(+D.kept || 0, ks.length); if (n < 1) return;
+  const ph = proofPics(D).filter(f => urls[f]).map(f => urls[f]), said = ks.map(k => String(days[k].promise || '').trim()).filter(t => t && t.length <= 60).slice(-4);
+  const fi = list.findIndex(s => s.kind === 'finale'), at = fi > 0 ? fi : list.length - 1;
+  list.splice(at, 0, {kind:'proof', act:'future', mood:'proof', title:'', line:'', n, said, pics:ph, dur:3600 + Math.max(said.length, 1) * 900});
+}
+const proofPics = D => { const days = D.days || {}; return Object.keys(days).sort().map(k => days[k] && days[k].proof).filter(p => p && p.type === 'photo' && p.file).map(p => p.file).slice(-5); };
+/* финал без слов: все фото под музыку в полную силу, склейки всё чаще, последнее фото держится */
+function addFinale(list, D, urls){
+  /* фото из мрачной части в финал не берём */
+  const all = [], no = []; list.forEach(s => s.dark && (s.imgs || []).forEach(u => no.push(u))); list.forEach(s => s.dark || (s.imgs || []).forEach(u => { if (!all.includes(u)) all.push(u); }));
+  D.film.forEach(f => usable(f) && (f.imgs || []).forEach(n => { if (urls[n] && !all.includes(urls[n]) && !no.includes(urls[n])) all.push(urls[n]); }));
+  const n = all.length; if (n < 2) return; const H2 = window.Score ? Score.HALF * 1000 : 1300;
+  /* последним остаётся самое личное фото, иначе последнее из рассказа */
+  const dear = list.filter(s => s.kind === 'frame' && s.f && s.f.tone === 'tender' && !s.dark && (s.imgs || []).length).pop(), end = dear ? dear.imgs[0] : all[n - 1], seq = all.filter(u => u !== end);
+  const want = n < 4 ? n - 1 : clamp(n - 1, 7, 13), shots = []; for (let k = 0; k < want; k++) shots.push(seq[k % seq.length]);
+  const len = k => { const q = k / Math.max(1, want - 1); return want < 4 ? 2 : q < .4 ? 1 : .5; };
+  let ds = shots.map((u, k) => len(k)); const sum = ds.reduce((a, b) => a + b, 0), up = Math.ceil(sum * 2) / 2 - sum; ds[0] += up;
+  shots.push(end); ds.push(3); const T = ds.reduce((a, b) => a + b, 0);
+  list.splice(list.length - 1, 0, {kind:'finale', units:ds, act:'future', mood:'finale', title:'', line:'', imgs:shots, cuts:ds.map(d => d / T), dur:T * H2, kb:KB.slice()});
 }
 /* музыка по ходу рассказа: тихо, пульс, в полную силу; на самой личной сцене стихает и возвращается */
 function moods(list, isTale, len){
   const T = list.reduce((a, s, i) => a + (isTale(s, i) ? len[i] : 0), 0) || 1; let t = 0, soft = 0;
+  /* мрачное начало: до перелома тихо и без цвета, на переломе пульс, дальше в полную силу */
+  const tale = list.map((s, i) => i).filter(i => isTale(list[i], i)), vt = list.turn, tn = vt ? 0 : window.Score && Score.turnAt ? Score.turnAt(tale.map(i => list[i].f.text)) : -1, cut = tn > 0 ? tale[tn] : -1, bad = i => vt ? list[i].vt < vt - .3 : cut > 0 && i < cut;
+  const arc = vt || cut > 0; let since = 0;
   const last = list.reduce((a, s, i) => isTale(s, i) ? i : a, -1);
   list.forEach((s, i) => {
-    if (s.kind === 'today'){ s.mood = 'today'; return; }
-    if (!isTale(s, i)){ s.mood = 'now'; return; }
+    if (s.kind === 'today' || s.kind === 'finale' || s.kind === 'proof'){ s.mood = s.kind; return; }
+    if (!isTale(s, i)){ s.mood = 'now'; if (arc && cut > 0 && i < cut) s.dark = 1; return; }
     const k = t / T; t += len[i]; s.mood = i === last && T > 12000 ? 'future' : k < .2 ? 'now' : k < .42 ? 'turn' : 'future';
+    if (arc){ if (bad(i)){ s.mood = 'now'; s.dark = 1; return; } since += len[i]; s.mood = since - len[i] < T * .16 && i !== last ? 'turn' : 'future'; if (s.mood === 'turn') return; }
     if (s.f.tone === 'tender' && k > .25 && i !== last && (soft < 2 || list[i-1].mood === 'soft')){ s.mood = 'soft'; soft++; }
   });
 }
@@ -383,6 +415,8 @@ function buildVoiced(title, script, D, urls, v){
   if (segs[0].t > 0){ if (segs[0].t > 2.5 && rest.length) segs.unshift({t:0, f:rest.shift()}); else segs[0].t = 0; }
   const span = i => (i + 1 < segs.length ? segs[i + 1].t : LEN) - segs[i].t;
   rest.forEach(f => { let b = 0; segs.forEach((s, i) => { if (span(i) > span(b)) b = i; }); if (span(b) >= 5) segs.splice(b + 1, 0, {t:segs[b].t + span(b) / 2, f}); });
+  /* на переломе кадр меняется обязательно */
+  if (v.turn){ const i = segs.reduce((a, s, k) => s.t <= v.turn ? k : a, 0), a = v.turn - segs[i].t, b = segs[i].t + span(i) - v.turn; if (a > .3){ if (i + 1 < segs.length && b < 1.8) segs[i + 1].t = v.turn; else if (a < 1.8 && i) segs[i].t = v.turn; else { const f = fr[(fr.indexOf(segs[i].f) + 1) % fr.length]; segs.splice(i + 1, 0, {t:v.turn, f}); } } }
   segs = segs.filter((s, i) => { if (i + 1 < segs.length && span(i) < 1.8){ segs[i + 1].t = s.t; return false; } return true; });
   // слишком долгий план разбавляем другими фото
   const pool = []; fr.forEach(f => pics(f).forEach(u => pool.push({f, u}))); let pi = 0; const out = [];
@@ -395,8 +429,10 @@ function buildVoiced(title, script, D, urls, v){
   const list = [{kind:'open', act:'now', mood:'now', title, line:'', dur:3400}];
   out.forEach((s, i) => { const d = (i + 1 < out.length ? out[i + 1].t : LEN) - s.t; list.push({kind:'frame', voiced:1, act:s.f.act, f:s.f, imgs:s.imgs, title:'', line:'', text:'', vt:s.t, dur:d * 1000, kb:Array.from({length:Math.max(1, s.imgs.length)}, () => KB[(kbi++) % KB.length])}); });
   const td = script && script.scenes.find(s => s.kind === 'today') || {}, d = defaultToday();
-  list.push({kind:'today', act:'future', mood:'today', title:td.title || d.t, line:td.line || d.l, dur:6800});
+  list.push({kind:'today', act:'future', mood:'today', title:td.title || d.t, line:td.line || d.l, dur:11000});
+  if (v.turn) list.turn = v.turn;
   moods(list, s => s.kind === 'frame', list.map(s => s.dur));
+  addFinale(list, D, urls); addProof(list, D, urls);
   return list;
 }
 
@@ -433,9 +469,9 @@ function Player(container, D, script, o, resolve){
   const audio = o.audio || {setMusic(){}, setMood(){}, duck(){}, sfx(){}};
   const prevAudio = audio.state ? audio.state() : null;
   const haptic = s => { try { o.haptic && o.haptic(s); } catch(e){} };
-  let dead = false, idx = -1, curEl = null, sceneTok = 0, curAct = '', scenes = [], vo = null, subTok = 0;
+  let dead = false, idx = -1, idx0 = -1, curEl = null, sceneTok = 0, curAct = '', scenes = [], vo = null, subTok = 0;
   let mix = null; try { mix = window.Score && o.audioFile ? Score.Mix(D, o) : null; } catch(e){}
-  const dims = {}, quietVoice = () => { subTok++; if (mix) mix.hushVoice(); try { o.stopVoice && o.stopVoice(); } catch(e){} };
+  const dims = {}, quietVoice = () => { subTok++; root.classList.remove('fm-key'); if (mix) mix.hushVoice(); try { o.stopVoice && o.stopVoice(); } catch(e){} };
 
   const root = document.createElement('div');
   root.className = 'fm' + (RM ? ' fm-rm' : '');
@@ -445,7 +481,7 @@ function Player(container, D, script, o, resolve){
     '<div class="fm-lb fm-lb-t"></div><div class="fm-lb fm-lb-b"></div>' +
     '<div class="fm-top"><div class="fm-prog"></div><div class="fm-row"><div class="fm-act"></div><button class="fm-x" type="button" aria-label="Пропустить фильм">' +
       '<svg viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div></div>' +
-    '<div class="fm-sub" aria-live="off"></div><div class="fm-hint">Нажми, чтобы листать</div><div class="fm-flash"></div>';
+    '<div class="fm-sub" aria-live="off"></div><div class="fm-hint">Справа дальше, слева назад</div><div class="fm-flash"></div>';
   if (container){ container.innerHTML = ''; container.appendChild(root); } else document.body.appendChild(root);
   const stage = root.querySelector('.fm-stage'), prog = root.querySelector('.fm-prog'), actEl = root.querySelector('.fm-act');
   requestAnimationFrame(() => root.classList.add('fm-on'));
@@ -453,10 +489,10 @@ function Player(container, D, script, o, resolve){
   const onTap = e => {
     if (dead || ended) return;
     if (e.target.closest('.fm-x')) { e.stopPropagation(); finish(); return; }
-    next(true);
+    const w = root.clientWidth || innerWidth, x = e.clientX - root.getBoundingClientRect().left; if (e.detail && x < w * .33) back1(); else next(true);
   };
   root.addEventListener('click', onTap);
-  const onKey = e => { if (dead) return; if (e.key === 'Escape') finish(); else if (e.key === 'ArrowRight' || e.key === ' ') next(true); };
+  const onKey = e => { if (dead) return; if (e.key === 'Escape') finish(); else if (e.key === 'ArrowLeft') back1(); else if (e.key === 'ArrowRight' || e.key === ' ') next(true); };
   document.addEventListener('keydown', onKey);
 
   this.kill = () => {
@@ -481,7 +517,7 @@ function Player(container, D, script, o, resolve){
   }
 
   /* фото: грузим заранее, чтобы не мигало */
-  const names = []; D.film.forEach(f => (f.imgs||[]).forEach(n => { if (n && names.indexOf(n) < 0) names.push(n); }));
+  const names = []; D.film.forEach(f => (f.imgs||[]).forEach(n => { if (n && names.indexOf(n) < 0) names.push(n); })); proofPics(D).forEach(n => { if (names.indexOf(n) < 0) names.push(n); });
   const urls = {};
   const load = Promise.all(names.map(n => Promise.resolve(o.fileUrl ? o.fileUrl(n) : '').then(u => {
     if (!u) return;
@@ -496,7 +532,8 @@ function Player(container, D, script, o, resolve){
     root.classList.toggle('fm-voiced', !!vo);
     const total = scenes.reduce((a, s) => a + s.dur, 0);
     prog.innerHTML = scenes.map(s => '<i style="flex:' + (s.dur / total).toFixed(4) + '"><b></b></i>').join('');
-    if (mix) mix.start(); else try { audio.setMusic && audio.setMusic(true); audio.setMood && audio.setMood('night'); } catch(e){}
+    const fi = scenes.findIndex(s => s.kind === 'finale'); if (vo) vo.fin = fi > 0;
+    if (mix) mix.start(fi > 0 ? (RM ? .1 : .7) + scenes.slice(0, fi).reduce((a, s) => a + s.dur, 0) / 1000 : 0); else try { audio.setMusic && audio.setMusic(true); audio.setMood && audio.setMood('night'); } catch(e){}
     later(() => root.querySelector('.fm-hint') && root.querySelector('.fm-hint').classList.add('fm-gone'), 3200);
     later(() => show(0), RM ? 100 : 700);
   });
@@ -508,10 +545,17 @@ function Player(container, D, script, o, resolve){
     show(idx + 1, manual);
   }
 
-  function transition(prev, s){
+  /* как в сторис: слева назад. Голос продолжается с начала той сцены */
+  function back1(){ if (dead || ended || !scenes.length || idx < 0) return; quietVoice(); haptic('light'); show(Math.max(0, idx - 1), true); }
+
+  function transition(prev, s, i){
     if (!prev) return 'first';
+    if (i <= idx0) return 'cut';
+    if (root.classList.contains('fm-key')) return 'fade';
     if (RM) return 'fade';
-    if (s.kind === 'today') return 'flash';
+    if (s.kind === 'today') return prev.kind === 'finale' ? 'fade' : 'flash';
+    if (s.kind === 'finale') return 'flash';
+    if (s.kind === 'proof') return 'fade';
     if (s.mood) { if (prev.mood !== s.mood && s.mood === 'future') return 'flash'; if (s.mood === 'future' && s.kind === 'frame' && prev.kind === 'frame') return idx % 3 === 2 ? 'shift' : 'cut'; }
     else if (prev.act !== s.act && s.kind !== 'open') return s.act === 'future' ? 'flash' : 'fade';
     if (s.kind === 'frame' && prev.kind === 'frame') return idx % 2 ? 'shift' : 'fade';
@@ -523,21 +567,28 @@ function Player(container, D, script, o, resolve){
     const my = ++subTok, box = root.querySelector('.fm-sub'); mix.narrate(from);
     vo.subs.forEach((q, i) => {
       const nx = vo.subs[i + 1], end = nx ? nx.t : vo.end + .4; if (end <= from + .3) return;
-      later(() => { if (my !== subTok || dead) return; box.innerHTML = '<p class="fm-txt fm-sz-' + capSize(q.text) + '">' + words(q.text, 0, clamp((end - q.t) * 600 / Math.max(1, q.text.split(/\s+/).length), 40, 260), false, false) + '</p>'; fit(box); }, Math.max(0, q.t - from - .12) * 1000);
+      later(() => { if (my !== subTok || dead) return; box.innerHTML = '<p class="fm-txt fm-sz-' + capSize(q.text) + '">' + sung(q.text, (q.e || end) - Math.max(q.t, from)) + '</p>'; fit(box); }, Math.max(0, q.t - from - .12) * 1000);
     });
+    /* главный момент: картинка гаснет, остаются слова; потом свет и музыка возвращаются разом */
+    const K = vo.key, at = (t, fn) => { if (t > from) later(() => { if (my === subTok && !dead) fn(); }, (t - from) * 1000); };
+    if (vo.turn) at(vo.turn, () => { root.classList.remove('fm-dark'); haptic('light'); });
+    root.classList.toggle('fm-key', !!K && from >= K.a && from < K.h);
+    if (K){ at(K.a, () => root.classList.add('fm-key')); at(K.h, () => { root.classList.remove('fm-key'); box.innerHTML = ''; if (!RM) ani(root.querySelector('.fm-flash'), [{opacity:.7}, {opacity:0}], {duration:900, easing:'ease-out'}); haptic('medium'); }); }
     later(() => { if (my === subTok) box.innerHTML = ''; }, Math.max(0, vo.end - from + .7) * 1000);
   }
   const moodOf = s => s.mood || (s.kind === 'today' ? 'today' : s.act);
 
   function show(i, manual){
     const prevS = scenes[idx], s = scenes[i];
-    if (s.voiced){ if (manual || !prevS || !prevS.voiced) narrate(s.vt); s.dur = Math.max(600, ((scenes[i+1].vt || vo.end + 1.1) - Math.max(s.vt, mix.pos())) * 1000); }
+    if (s.voiced){ if (manual || !prevS || !prevS.voiced) narrate(s.vt); s.dur = Math.max(600, ((scenes[i+1].vt || vo.end + (vo.fin ? .9 : 1.1)) - Math.max(s.vt, mix.pos())) * 1000); }
     else if (vo){ subTok++; root.querySelector('.fm-sub').innerHTML = ''; }
-    if (mix){ const plan = s.dur; mix.act(moodOf(s)); if (!s.voiced && !s.voice && s.kind !== 'today' && s.kind !== 'open'){ s.dur = Math.max(900, mix.left(plan / 1000) * 1000); if (s.beats) s.stretch = s.dur / plan; } const nx = scenes[i+1]; if (nx && moodOf(nx) !== moodOf(s) && moodOf(nx) !== 'today' && !s.voice) mix.rise(s.dur / 1000); }
-    idx = i;
+    if (mix){ const plan = s.dur; mix.act(moodOf(s)); if (!s.voiced && !s.voice && s.kind !== 'today' && s.kind !== 'open' && s.kind !== 'finale' && s.kind !== 'proof'){ s.dur = Math.max(900, mix.left(plan / 1000) * 1000); if (s.beats) s.stretch = s.dur / plan; } const nx = scenes[i+1]; if (nx && moodOf(nx) !== moodOf(s) && moodOf(nx) !== 'today' && !s.voice && s.kind !== 'finale') mix.rise(s.dur / 1000);
+      if (s.kind === 'finale' && s.units){ const g = mix.grid(); if (g){ const c = s.units.map((u, k) => u * g.unit + (k ? 0 : g.off)), T = c.reduce((a, x) => a + x, 0); s.cuts = c.map(x => x / T); s.dur = T * 1000; } } }
+    const was = idx; idx = i; idx0 = was;
+    root.classList.toggle('fm-dark', !!s.dark);
     const tok = ++sceneTok;
     const el = render(s);
-    const tr = transition(prevS, s);
+    const tr = transition(prevS, s, i);
     const old = curEl; curEl = el;
     stage.appendChild(el);
     fit(el);
@@ -563,7 +614,7 @@ function Player(container, D, script, o, resolve){
     // время сцены: не меньше расчётного и не раньше, чем договорит голос
     let minDone = false, voiceDone = !s.voice;
     const go = () => { if (tok === sceneTok && minDone && voiceDone) next(false); };
-    later(() => { minDone = true; go(); }, s.dur);
+    const over1 = () => { if (tok === sceneTok && el.querySelector('.fm-hold.on')) return later(over1, 300); minDone = true; go(); }; later(over1, s.dur);
     if (s.voice && o.playVoice){
       later(() => {
         if (tok !== sceneTok) return;
@@ -572,9 +623,10 @@ function Player(container, D, script, o, resolve){
       }, 420);
       later(() => { voiceDone = true; go(); }, s.dur + 15000);   // страховка, если звук не ответил
     } else voiceDone = true;
-    if (s.kind === 'frame') runShots(el, s, tok);
+    if (s.kind === 'frame' || s.kind === 'finale') runShots(el, s, tok);
     if (s.beats) runBeats(el, s, tok);
-    if (s.kind === 'today') countUp(el, s);
+    if (s.kind === 'today'){ countUp(el, s); holdable(el, tok); }
+    if (s.kind === 'proof') runProof(el, s, tok);
   }
 
   function enter(el, old, tr){
@@ -628,8 +680,11 @@ function Player(container, D, script, o, resolve){
       const n = dayNumber(D, o);
       h = sky('today') + back(s) + '<div class="fm-today"><div class="fm-day"><span>День</span><b class="fm-num">' + n + '</b></div>' +
         '<h1 class="fm-tt fm-tt-s">' + words(s.title, 900, 140, true, true) + '</h1>' +
-        '<p class="fm-tl">' + words(s.line, 1500, 60, false, false) + '</p></div>';
-    } else {
+        '<p class="fm-tl">' + words(s.line, 1500, 60, false, false) + '</p><button type="button" class="fm-hold"><i></i><span>Держи палец и начни день</span></button></div>';
+    } else if (s.kind === 'proof'){
+      h = sky('turn') + '<div class="fm-prph"></div><div class="fm-proof"><div class="fm-over">Это уже не мечта</div><b class="fm-num">0</b><p class="fm-prl">' + (s.n % 10 > 1 && s.n % 10 < 5 && !(s.n % 100 > 11 && s.n % 100 < 15) ? 'раза ' : 'раз ') + G(D, 'ты сдержал слово', 'ты сдержала слово', 'слово сдержано') + '</p><p class="fm-prs"></p></div>';
+    } else if (s.kind === 'finale') h = '<div class="fm-shots"></div>';
+    else {
       const has = s.imgs.length > 0;
       const step = s.vdur ? clamp(s.vdur * 0.7 / Math.max(1, s.text.split(/\s+/).length), 70, 340) : 90;
       const said = s.text || (s.voiced ? s.f.text : '');
@@ -689,6 +744,7 @@ function Player(container, D, script, o, resolve){
       const nb = s.beats.length, np = s.imgs.length, sum = s.beats.reduce((a, b) => a + b.d, 0);
       plan = s.imgs.map((u, k) => ({type:'full', imgs:[u], enter:'cut', share:s.beats.slice(Math.round(k * nb / np), Math.round((k + 1) * nb / np)).reduce((a, b) => a + b.d, 0) / sum}));
     }
+    if (s.cuts) plan = s.imgs.map((u, k) => ({type:'full', imgs:[u], enter:k === s.imgs.length - 1 ? 'dissolve' : 'cut', share:s.cuts[k]}));
     let t = 0, kbi = 0, prevShot = null;
     plan.forEach((sh, k) => {
       const len = s.dur * sh.share;
@@ -723,6 +779,27 @@ function Player(container, D, script, o, resolve){
         if (old) later(() => old.remove(), 1000);
       }, start === 0 ? 0 : start);
     });
+  }
+
+  /* счётчик, под ним сами обещания, на фоне фото из тех дней */
+  function runProof(el, s, tok){
+    const num = el.querySelector('.fm-num'), said = el.querySelector('.fm-prs'), box = el.querySelector('.fm-prph'), T = 1300, t0 = performance.now(), ok = () => tok === sceneTok && !dead;
+    const tick = now => { if (!ok()) return; const k = RM ? 1 : clamp((now - t0 - 500) / T, 0, 1); num.textContent = Math.round(s.n * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); else haptic('medium'); }; requestAnimationFrame(tick);
+    s.said.forEach((t, i) => later(() => { if (!ok()) return; said.textContent = t; ani(said, [{opacity:0, transform:'translateY(10px)'}, {opacity:1, transform:'none'}], {duration:260, easing:'ease-out'}); }, 1900 + i * 900));
+    s.pics.forEach((u, i) => later(() => { if (!ok()) return; const p = document.createElement('div'); p.className = 'fm-ph'; p.style.backgroundImage = 'url("' + String(u).replace(/"/g, '%22') + '")'; box.append(p); ani(p, [{opacity:0, transform:'scale(1.12)'}, {opacity:1, transform:'scale(1.04)'}], {duration:700, easing:'ease-out', fill:'forwards'}); }, i * (s.dur - 600) / s.pics.length));
+  }
+
+  /* последний кадр: держишь палец, музыка растёт, и день начат. Не хочешь держать, фильм закончится сам */
+  function holdable(el, tok){
+    const b = el.querySelector('.fm-hold'); if (!b) return; const bar = b.querySelector('i'), HOLD = 1500; let a = null, tm = 0, done = false;
+    const up = () => { if (!a || done) return; clearTimeout(tm); timers.delete(tm); const w = getComputedStyle(bar).transform; a.cancel(); a = null; bar.style.transform = ''; ani(bar, [{transform:w}, {transform:'scaleX(0)'}], {duration:260, easing:'ease-out'}); b.classList.remove('on'); if (mix) mix.swell(false); };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (done || a || dead || tok !== sceneTok) return; try { b.setPointerCapture(e.pointerId); } catch(x){}
+      b.classList.add('on'); haptic('light'); if (mix) mix.swell(true); a = bar.animate([{transform:'scaleX(0)'}, {transform:'scaleX(1)'}], {duration:HOLD, easing:'linear', fill:'forwards'}); anims.push(a);
+      tm = later(() => { if (dead || tok !== sceneTok) return; done = true; sceneTok++; b.classList.add('ok'); b.querySelector('span').textContent = 'День начат'; haptic('medium'); if (!RM) ani(root.querySelector('.fm-flash'), [{opacity:.8}, {opacity:0}], {duration:1100, easing:'ease-out'}); later(finish, 1300); }, HOLD);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, up)); b.addEventListener('contextmenu', e => e.preventDefault());
+    b.addEventListener('click', e => e.stopPropagation());
   }
 
   function countUp(el, s){
@@ -798,12 +875,23 @@ function soundHTML(D){
   const about = {rise:'Начинается тихо и разгоняется к «Через год».', calm:'Негромкое пианино, без барабанов.', own:'Играет «' + esc(m.ownName || 'Моя музыка') + '».', off:'Только голос и тишина.'}[m.music];
   return '<div class="fme-snd"><b>Музыка</b><div class="fme-seg fme-seg2" role="group" aria-label="Музыка фильма">' + TRACKS.map(t => '<button type="button" class="' + (m.music === t[0] ? 'on' : '') + '" data-a="fmMusic" data-v="' + t[0] + '" aria-pressed="' + (m.music === t[0]) + '">' + t[1] + '</button>').join('') + '</div><p>' + about + '</p>' +
     '<div class="fme-ctl">' + (m.music === 'off' ? '' : b('fmHear', 'Послушать', ' class="fme-on" id="fmHear"')) + (m.music === 'own' ? b('fmOwn', 'Другой файл') : '') + '</div>' +
-    (m.music === 'off' || m.music === 'calm' ? '' : '<p>Громкость музыки</p><div class="fme-seg fme-seg2" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Громкость музыки">' + [['low', 'Тише'], ['mid', 'Обычно'], ['high', 'Громче']].map(t => '<button type="button" class="' + (m.vol === t[0] ? 'on' : '') + '" data-a="fmVol" data-v="' + t[0] + '" aria-pressed="' + (m.vol === t[0]) + '">' + t[1] + '</button>').join('') + '</div>') + '</div>' +
+    (m.music === 'off' || m.music === 'calm' ? '' : '<label class="fme-vol"><span>Громкость музыки</span><input type="range" id="fmVol" min="0" max="100" step="1" value="' + m.vol + '" aria-label="Громкость музыки в фильме"></label>' + (m.voice ? '<div class="fme-ctl">' + b('fmHearVoice', 'Проверить с моим голосом', ' id="fmHearV"') + '</div>' : '')) + '</div>' +
     '<div class="fme-snd"><b>Мой голос на весь фильм</b><p>' + (m.voice ? 'Записан, ' + mmss(m.vdur) + '. Кадры идут под твои слова, музыка сама становится тише.' : 'Прочитай текст «Как ты живёшь» одной записью. Кадры встанут под твои слова, музыка будет играть тише.') + '</p>' +
-    '<div class="fme-ctl">' + (m.voice ? b('play', 'Слушать', ' class="fme-on" data-f="' + esc(m.voice) + '"') + b('fmTell', 'Перезаписать') + '<span class="fme-sp"></span>' + b('fmTellDel', 'Удалить', ' class="fme-del"') : b('fmTell', 'Записать голос', ' class="fme-on"')) + '</div></div>';
+    '<div class="fme-ctl">' + (m.voice ? b('play', 'Слушать', ' class="fme-on" data-f="' + esc(m.voice) + '"') + b('fmTell', 'Перезаписать') + b('fmSync', 'Субтитры') + '<span class="fme-sp"></span>' + b('fmTellDel', 'Удалить', ' class="fme-del"') : b('fmTell', 'Записать голос', ' class="fme-on"')) + '</div></div>';
 }
 let hear = null;
-function hush(){ const f = hear; hear = null; if (f) Promise.resolve(f).then(s => s && s()); const b = document.getElementById('fmHear'); if (b) b.textContent = 'Послушать'; }
+function hush(){ const f = hear; hear = null; if (f) Promise.resolve(f).then(s => s && s()); const b = document.getElementById('fmHear'); if (b) b.textContent = 'Послушать'; const w = document.getElementById('fmHearV'); if (w) w.textContent = 'Проверить с моим голосом'; }
+/* громкость меняется прямо во время прослушивания */
+document.addEventListener('input', e => { if (!e.target || e.target.id !== 'fmVol' || !H.D) return; const v = +e.target.value; Score.cfg(H.D).vol = v; if (hear) Promise.resolve(hear).then(s => s && s.level && s.level(v)); });
+document.addEventListener('change', e => { if (e.target && e.target.id === 'fmVol' && H.save) H.save(); });
+/* караоке: текущая фраза крупно, следующая под ней; касание отмечает время и листает */
+let sync = null;
+function karaoke(before, L, now, done){
+  const d = document.createElement('div'), me = {marks:[], total:L.length, reset(){ me.marks.length = 0; i = 0; draw(); }}; let i = 0, last = 0; d.className = 'fm-kar'; d.setAttribute('role', 'button');
+  const draw = () => { d.innerHTML = '<i>' + (i + 1) + ' из ' + L.length + '</i><p>' + esc(L[i]) + '</p><span>' + (L[i + 1] ? esc(L[i + 1]) : 'Последняя фраза. Дочитал, коснись ещё раз.') + '</span>'; };
+  d.addEventListener('click', () => { const t = now(); if (t < 0){ H.toast && H.toast('Сначала включи запись'); return; } if (Date.now() - last < 350) return; last = Date.now(); H.haptic && H.haptic('light'); if (i + 1 >= L.length) return done(); me.marks.push(Math.round(t * 100) / 100); i++; draw(); });
+  draw(); before.before(d); return me;
+}
 const sure = (el, t) => { if (el.dataset.sure) return true; const was = el.textContent; el.dataset.sure = 1; el.textContent = t; setTimeout(() => { if (el.isConnected && el.dataset.sure){ delete el.dataset.sure; el.textContent = was; } }, 3500); return false; };
 
 /* просмотр фото: на весь экран, листать, удалить */
@@ -863,7 +951,7 @@ const actions = {
     if (v === 'own' && !m.own) return actions.fmOwn();
     m.music = v; H.haptic && H.haptic('light'); refresh();
   },
-  fmVol: el => { hush(); Score.cfg(H.D).vol = el.dataset.v; H.haptic && H.haptic('light'); refresh(); },
+  fmHearVoice: el => { if (hear) return hush(); H.stopVoice && H.stopVoice(); el.textContent = 'Стоп'; hear = Score.preview(H.D, H, () => { hear = null; const b = document.getElementById('fmHearV'); if (b) b.textContent = 'Проверить с моим голосом'; }, true); },
   fmOwn: () => {
     hush(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.mp3,.m4a,.wav,.aac'; inp.style.display = 'none'; document.body.append(inp);
     inp.onchange = async () => {
@@ -875,16 +963,27 @@ const actions = {
   },
   fmHear: el => { if (hear) return hush(); H.stopVoice && H.stopVoice(); el.textContent = 'Стоп'; hear = Score.preview(H.D, H, () => { hear = null; const b = document.getElementById('fmHear'); if (b) b.textContent = 'Послушать'; }); },
   fmTell: () => {
-    const D = H.D, text = String(D.dream || '').trim(); hush(); H.stopVoice && H.stopVoice();
-    H.recSheet('Прочитай свой фильм', text ? 'Не спеши и делай паузы между фразами. Ошибся? Просто скажи фразу ещё раз или перезапиши потом.' : 'Расскажи, как ты живёшь через год. Говори сколько хочешь.', v => {
+    const D = H.D, text = String(D.dream || '').trim(), L = Score.phrases(text); hush(); H.stopVoice && H.stopVoice(); let kar = null;
+    H.recSheet('Прочитай свой фильм', L.length > 1 ? 'Нажми красную кнопку и читай вслух. Дочитал фразу, коснись текста: появится следующая.' : text ? 'Не спеши и делай паузы между фразами.' : 'Расскажи, как ты живёшь через год. Говори сколько хочешь.', v => {
       if (!v || !v.file) return; if (!(v.dur >= 3)){ H.delFile(v.file); H.toast('Слишком коротко, запиши ещё раз'); return; }
-      const m = Score.cfg(D), old = m.voice; m.voice = v.file; m.vdur = v.dur; m.text = text; if (old) H.delFile(old); refresh(); H.toast('Голос в фильме');
+      const m = Score.cfg(D), old = m.voice, marks = kar ? kar.marks.slice() : []; m.voice = v.file; m.vdur = v.dur; m.text = text; m.marks = marks; if (old) H.delFile(old); refresh(); H.toast('Голос в фильме');
       /* подписи берём из текста; если сказано было другое, их не показываем */
-      if (v.later) v.later.then(t => { if (m.voice !== v.file) return; const a = stems(t), b = stems(m.text); if (a.length >= 8 && a.filter(w => b.includes(w)).length / a.length < .4){ m.text = ''; H.save(); } });
+      if (v.later && !marks.length) v.later.then(t => { if (m.voice !== v.file || m.marks.length) return; const a = stems(t), b = stems(m.text); if (a.length >= 8 && a.filter(w => b.includes(w)).length / a.length < .4){ m.text = ''; H.save(); } });
     }, Infinity);
-    const rec = document.getElementById('rec'); if (rec && text){ const d = document.createElement('div'); d.className = 'fm-read'; d.textContent = text; rec.before(d); }
+    const rec = document.getElementById('rec'); if (!rec || !text) return;
+    if (L.length < 2){ const d = document.createElement('div'); d.className = 'fm-read'; d.textContent = text; rec.before(d); return; }
+    kar = karaoke(rec, L, () => window.__recT0 ? (Date.now() - window.__recT0) / 1000 : -1, () => rec.querySelector('.ring').click()); rec.classList.add('fm-rec');
   },
-  fmTellDel: el => { if (!sure(el, 'Точно?')) return; const m = Score.cfg(H.D); H.stopVoice && H.stopVoice(); if (m.voice) H.delFile(m.voice); m.voice = ''; m.vdur = 0; m.text = ''; refresh(); },
+  /* готовая запись: слушаешь и отмечаешь касанием, где началась каждая фраза */
+  fmSync: () => {
+    const m = Score.cfg(H.D), text = String(m.text || H.D.dream || '').trim(), L = Score.phrases(text); if (!m.voice || L.length < 2) return H.toast('Сначала нужен текст в «Как ты живёшь»'); hush(); H.stopVoice && H.stopVoice();
+    H.sheet('<div class="cap">Субтитры</div><h1 class="step-h">Подогнать под голос</h1><p class="step-p">Включи запись. Как только зазвучит следующая фраза, коснись текста.</p><div id="fmsy" class="fm-sy"><button class="btn" data-a="fmSyncGo">Включить запись</button></div><button class="link" data-a="fmSyncX" style="width:100%;text-align:center">Отмена</button>');
+    const S = sync = {t0:0, on:true}; S.save = () => { if (!S.on) return; S.on = false; m.text = text; m.marks = S.k.marks.slice(); H.stopVoice(); H.closeSheet(); refresh(); H.toast('Субтитры подогнаны'); };
+    S.k = karaoke(document.getElementById('fmsy'), L, () => S.t0 ? (Date.now() - S.t0) / 1000 : -1, S.save); S.voice = m.voice;
+  },
+  fmSyncGo: async el => { const S = sync; if (!S || !S.on) return; H.stopVoice(); S.k.reset(); el.textContent = 'С начала'; const n = S.run = (S.run || 0) + 1; S.t0 = 0; const p = H.playVoice(S.voice, () => { if (S.run === n) S.t0 = Date.now(); }); if (!S.t0) S.t0 = Date.now(); await p; if (!S.on || S.run !== n || !document.getElementById('fmsy')) return; if (S.k.marks.length >= S.k.total - 2) S.save(); else { S.t0 = 0; S.k.reset(); el.textContent = 'Включить запись'; H.toast('Не все фразы отмечены, попробуй ещё раз'); } },
+  fmSyncX: () => { if (sync) sync.on = false; H.stopVoice(); H.closeSheet(); },
+  fmTellDel: el => { if (!sure(el, 'Точно?')) return; const m = Score.cfg(H.D); H.stopVoice && H.stopVoice(); if (m.voice) H.delFile(m.voice); m.voice = ''; m.vdur = 0; m.text = ''; m.marks = []; refresh(); },
   fmAct: el => {
     const f = frameAt(el); if (!f || ACTS.indexOf(el.dataset.v) < 0 || f.act === el.dataset.v) return;
     const D = H.D, a = el.dataset.v;

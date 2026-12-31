@@ -1,6 +1,6 @@
 {
- "version": 17,
- "built": "2026-12-31T15:41:39+00:00",
+ "version": 19,
+ "built": "2026-12-31T16:12:22+00:00",
  "minNative": 0,
  "files": [
   {
@@ -10,7 +10,7 @@
   },
   {
    "path": "version.json",
-   "sha256": "d0194542d9411ad777ed1ad7919c6f70a8e74d1eb0dc321bbcd885ce8b5a29cb",
+   "sha256": "6408247385c760608e57f35b25d178231ec507cf6b43bf47fee3ec2b67ee6327",
    "size": 16
   },
   {
@@ -25,8 +25,8 @@
   },
   {
    "path": "css/film.css",
-   "sha256": "3c36f257eddddd285b01709f12032c17891901bfa3c1232c85c31d3e0e24f2cc",
-   "size": 18553
+   "sha256": "589ff4ebe3fb1792fa45cf4d6ab7a0f35433a845f34621932e138946c8ec95c9",
+   "size": 21311
   },
   {
    "path": "css/fonts.css",
@@ -95,13 +95,13 @@
   },
   {
    "path": "js/director.js",
-   "sha256": "d6e2ed7ee2e54f54fe0d7013afb1fdfac09f3612b08d209291d9b6904a1b220d",
-   "size": 24309
+   "sha256": "cd59aeb9e196e9e38d4c8abef644daba622280c1b950220c94caa6c5a3311128",
+   "size": 24618
   },
   {
    "path": "js/film.js",
-   "sha256": "ae05901b7bd7080adb9448c62cb8729d41609511096782eedfd1daa1eabacb5e",
-   "size": 69459
+   "sha256": "45f6e0f6e046d1479af76caa761d33c781576b5a3522bacf4da778c96c4d551b",
+   "size": 83720
   },
   {
    "path": "js/guide.js",
@@ -110,8 +110,8 @@
   },
   {
    "path": "js/help.js",
-   "sha256": "e7857df4d022d6a5bba610869fb6808a07645c0b135e14d8eb502c1844f02e07",
-   "size": 32955
+   "sha256": "a04a480339c89538dc74ecb57a626bb73729404872d4edd8b2613b22778c9000",
+   "size": 33382
   },
   {
    "path": "js/live.js",
@@ -120,8 +120,8 @@
   },
   {
    "path": "js/m4.js",
-   "sha256": "2af77c5ef177c6f40ed7232bfafb89797f1519da5037acde447d84e0f553cff8",
-   "size": 91919
+   "sha256": "268629ccf38044dc76ad9b4b007c7b6ba37f648c0e754bf685eb274116b10c81",
+   "size": 91976
   },
   {
    "path": "js/ota.js",
@@ -150,8 +150,8 @@
   },
   {
    "path": "js/score.js",
-   "sha256": "d3f93b87e931b69c4871fe47321adb2b5d591604ba1b15d11ea064bf292fc81c",
-   "size": 27889
+   "sha256": "449311ad0ed72c61bce8ec987c3b2b51e41147179fc85413ac0949cbb8e39de1",
+   "size": 39679
   },
   {
    "path": "js/steps.js",
